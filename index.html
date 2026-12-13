@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบเช็คชื่อพนักงานเข้างาน | ฝ่ายผลิตน้ำตาลรีไฟน์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header no-print">
+      <div class="header-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="m9 14 2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-subtitle">ฝ่ายผลิตน้ำตาลรีไฟน์ (Refined Sugar Production)</div>
+          <h1 class="brand-title">ระบบเช็คชื่อพนักงานเข้างาน</h1>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <div class="save-indicator" id="saveIndicator" title="ข้อมูลถูกบันทึกอัตโนมัติในเครื่องนี้">
+          <span class="save-dot"></span>
+          <span id="saveIndicatorText">พร้อมใช้งาน</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnShowScheduleModal" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          ตารางเวลากะ
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="app-nav no-print" aria-label="เมนูหลัก">
+      <button class="nav-tab active" data-tab="daily" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+        <span>เช็คชื่อรายวัน</span>
+      </button>
+      <button class="nav-tab" data-tab="monthly" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        <span>สรุปรายเดือน</span>
+      </button>
+      <button class="nav-tab" data-tab="employees" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>จัดการรายชื่อพนักงาน</span>
+        <span class="nav-badge" id="navEmpCount">0</span>
+      </button>
+      <button class="nav-tab" data-tab="backup" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>ส่งออก / สำรองข้อมูล</span>
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- ==================== TAB 1: DAILY CHECK-IN ==================== -->
+      <section class="tab-panel active" id="tab-daily">
+        <!-- Print-Only Formal Header -->
+        <div class="print-only print-header" id="dailyPrintHeader">
+          <div class="print-header-top">
+            <div>
+              <h2>แบบฟอร์มเช็คชื่อพนักงานเข้างาน</h2>
+              <p>ฝ่ายผลิตน้ำตาลรีไฟน์</p>
+            </div>
+            <div class="print-meta-box" id="dailyPrintMeta"></div>
+          </div>
+        </div>
+
+        <!-- Date & Shift Mode Banner -->
+        <div class="card control-card no-print">
+          <div class="control-row control-row-top">
+            <div class="date-controls">
+              <button class="btn btn-outline btn-icon" id="btnPrevDay" type="button" title="วันก่อนหน้า">◀</button>
+              <div class="date-input-wrap">
+                <label for="dailyDate" class="sr-only">เลือกวันที่</label>
+                <input type="date" id="dailyDate" class="input-date" />
+              </div>
+              <button class="btn btn-outline btn-icon" id="btnNextDay" type="button" title="วันถัดไป">▶</button>
+              <button class="btn btn-outline btn-sm" id="btnToday" type="button">วันนี้</button>
+            </div>
+
+            <div class="day-mode-banner" id="dayModeBanner">
+              <!-- Rendered dynamically by JS -->
+            </div>
+          </div>
+
+          <!-- Step 1: Department -->
+          <div class="step-filter-row">
+            <span class="step-badge">1</span>
+            <span class="filter-label">เลือกแผนก:</span>
+            <div class="pill-group" id="dailyDeptPills"></div>
+          </div>
+
+          <!-- Step 2: Team -->
+          <div class="step-filter-row">
+            <span class="step-badge">2</span>
+            <span class="filter-label">เลือกทีม:</span>
+            <div class="pill-group" id="dailyTeamPills"></div>
+          </div>
+
+          <!-- Step 3: Shift (All 5 shifts always selectable) -->
+          <div class="step-filter-row">
+            <span class="step-badge">3</span>
+            <span class="filter-label">เลือกกะวันนี้:</span>
+            <div class="pill-group" id="dailyShiftPills"></div>
+          </div>
+        </div>
+
+        <!-- Active Check-in Session Banner -->
+        <div class="session-banner no-print" id="dailySessionBanner"></div>
+
+        <!-- KPI Summary Strip -->
+        <div class="kpi-grid" id="dailyKpiGrid">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Daily Action Toolbar -->
+        <div class="toolbar no-print" id="dailyToolbar">
+          <div class="toolbar-left">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="dailySearch" placeholder="ค้นหาชื่อพนักงาน หรือ ตำแหน่ง..." />
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnMarkAllPresent" type="button">✓ เช็ค "มาปกติ" ทั้งหมด</button>
+            <button class="btn btn-outline btn-sm text-danger" id="btnClearDayFiltered" type="button">ล้างสถานะที่แสดง</button>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn btn-secondary btn-sm" id="btnViewAllOverview" type="button">📋 ดูภาพรวมวันนี้ทั้งหมด</button>
+            <button class="btn btn-success btn-sm" id="btnExportDailyExcel" type="button">⬇ ส่งออก Excel</button>
+            <button class="btn btn-dark btn-sm" id="btnPrintDaily" type="button">🖨 พิมพ์ A4</button>
+          </div>
+        </div>
+
+        <!-- Daily Attendance Table -->
+        <div class="card table-card">
+          <div class="table-responsive">
+            <table class="data-table attendance-table" id="dailyTable">
+              <thead>
+                <tr>
+                  <th class="col-idx">#</th>
+                  <th class="col-name">ชื่อ-นามสกุล / ตำแหน่ง</th>
+                  <th class="col-dept">แผนก</th>
+                  <th class="col-team">ทีม</th>
+                  <th class="col-shift">กะที่เข้างาน</th>
+                  <th class="col-status">สถานะการเข้างาน</th>
+                  <th class="col-time">เวลาเข้าจริง</th>
+                  <th class="col-note">หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody id="dailyTableBody">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state hidden" id="dailyEmptyState">
+            ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก
+          </div>
+        </div>
+
+        <!-- Supervisor Sign-off Card -->
+        <div class="card signoff-card">
+          <div class="signoff-grid">
+            <div class="signoff-box">
+              <label for="dailyRecorder">ผู้บันทึกข้อมูล (หัวหน้ากะ / เจ้าหน้าที่):</label>
+              <input type="text" id="dailyRecorder" class="input-text" placeholder="ระบุชื่อผู้บันทึก..." />
+              <div class="print-sign-line">ลงชื่อ ....................................................... (ผู้บันทึก)</div>
+            </div>
+            <div class="signoff-box">
+              <label for="dailyApprover">ผู้ตรวจสอบ (หัวหน้าแผนก / หัวหน้าฝ่าย):</label>
+              <input type="text" id="dailyApprover" class="input-text" placeholder="ระบุชื่อผู้ตรวจสอบ..." />
+              <div class="print-sign-line">ลงชื่อ ....................................................... (ผู้ตรวจสอบ)</div>
+            </div>
+          </div>
+          <div class="signoff-note-row">
+            <label for="dailyGeneralNote">บันทึกเหตุการณ์ประจำวัน / ส่งมอบงาน (Handover Note):</label>
+            <textarea id="dailyGeneralNote" class="input-textarea" rows="2" placeholder="ระบุหมายเหตุประจำกะ เช่น การส่งมอบงาน การเปลี่ยนตัวพนักงาน หรือเหตุขัดข้อง..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: MONTHLY MATRIX ==================== -->
+      <section class="tab-panel" id="tab-monthly">
+        <!-- Print-Only Header -->
+        <div class="print-only print-header" id="monthlyPrintHeader">
+          <div class="print-header-top">
+            <div>
+              <h2>สรุปตารางเช็คชื่อพนักงานเข้างานประจำเดือน</h2>
+              <p>ฝ่ายผลิตน้ำตาลรีไฟน์</p>
+            </div>
+            <div class="print-meta-box" id="monthlyPrintMeta"></div>
+          </div>
+        </div>
+
+        <div class="card control-card no-print">
+          <div class="control-row control-row-top">
+            <div class="month-controls">
+              <button class="btn btn-outline btn-icon" id="btnPrevMonth" type="button" title="เดือนก่อนหน้า">◀</button>
+              <label for="monthlyMonth" class="sr-only">เลือกเดือน</label>
+              <input type="month" id="monthlyMonth" class="input-date" />
+              <button class="btn btn-outline btn-icon" id="btnNextMonth" type="button" title="เดือนถัดไป">▶</button>
+              <button class="btn btn-outline btn-sm" id="btnThisMonth" type="button">เดือนนี้</button>
+            </div>
+
+            <div class="toolbar-right">
+              <button class="btn btn-success btn-sm" id="btnExportMonthlyExcel" type="button">⬇ ส่งออก Excel รายเดือน</button>
+              <button class="btn btn-dark btn-sm" id="btnPrintMonthly" type="button">🖨 พิมพ์สรุปรายเดือน (แนวนอน)</button>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <span class="filter-label">แผนก:</span>
+            <div class="pill-group" id="monthlyDeptPills"></div>
+          </div>
+
+          <div class="filter-group">
+            <span class="filter-label">ทีม:</span>
+            <div class="pill-group" id="monthlyShiftPills"></div>
+          </div>
+        </div>
+
+        <!-- Legend Bar -->
+        <div class="legend-bar">
+          <span class="legend-title">สัญลักษณ์:</span>
+          <span class="legend-item"><span class="m-chip st-present">✓</span> มาปกติ</span>
+          <span class="legend-item"><span class="m-chip st-late">ส</span> สาย</span>
+          <span class="legend-item"><span class="m-chip st-absent">ข</span> ขาดงาน</span>
+          <span class="legend-item"><span class="m-chip st-sick">ป</span> ลาป่วย</span>
+          <span class="legend-item"><span class="m-chip st-personal">ก</span> ลากิจ</span>
+          <span class="legend-item"><span class="m-chip st-vacation">พ</span> พักร้อน</span>
+          <span class="legend-item"><span class="m-chip st-off">ห</span> หยุด (Off)</span>
+          <span class="legend-item"><span class="m-chip st-ot">OT</span> ควงกะ/มาแทน</span>
+          <span class="legend-divider">|</span>
+          <span class="legend-item"><span class="long-day-dot"></span> วันเสาร์-อาทิตย์-จันทร์ (กะยาว 12 ชม.)</span>
+          <span class="legend-hint no-print">* คลิกที่ช่องวันที่ในตารางเพื่อแก้ไขข้อมูลได้ทันที</span>
+        </div>
+
+        <!-- Monthly Matrix Table -->
+        <div class="card table-card">
+          <div class="table-responsive matrix-scroll">
+            <table class="data-table matrix-table" id="monthlyMatrixTable">
+              <thead id="monthlyTableHead"></thead>
+              <tbody id="monthlyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Department Monthly Summary -->
+        <div class="card table-card">
+          <div class="card-section-header">
+            <h3>สรุปยอดการเข้างานรายเดือน แยกตามแผนก</h3>
+            <span class="muted-text" id="monthlySummarySubtitle"></span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table dept-summary-table">
+              <thead>
+                <tr>
+                  <th>แผนก</th>
+                  <th class="text-center">จำนวนพนักงาน</th>
+                  <th class="text-center">มาปกติ</th>
+                  <th class="text-center">สาย</th>
+                  <th class="text-center">ขาดงาน</th>
+                  <th class="text-center">ลา (ป่วย/กิจ/พักร้อน)</th>
+                  <th class="text-center">หยุด (Off)</th>
+                  <th class="text-center">ควงกะ (OT)</th>
+                  <th class="text-center">อัตราการมาทำงาน</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyDeptSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: EMPLOYEES ==================== -->
+      <section class="tab-panel" id="tab-employees">
+        <div class="card control-card">
+          <div class="control-row control-row-top">
+            <div class="emp-header-left">
+              <h2 class="section-title">จัดการรายชื่อพนักงาน — ฝ่ายผลิตน้ำตาลรีไฟน์</h2>
+              <p class="muted-text">สามารถเพิ่ม แก้ไข ย้ายแผนก เปลี่ยนกะประจำ หรือปรับสถานะพนักงานได้ตลอดเวลาโดยไม่กระทบประวัติการเช็คชื่อย้อนหลัง</p>
+            </div>
+            <div class="toolbar-right">
+              <button class="btn btn-secondary btn-sm" id="btnOpenBulkImport" type="button">📋 เพิ่มหลายคน (วางจาก Excel)</button>
+              <button class="btn btn-primary btn-sm" id="btnAddEmployee" type="button">+ เพิ่มพนักงานใหม่</button>
+            </div>
+          </div>
+
+          <div class="emp-filter-bar">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="empSearch" placeholder="ค้นหาชื่อ-นามสกุล หรือตำแหน่ง..." />
+            </div>
+            <select id="empFilterDept" class="input-select">
+              <option value="ALL">ทุกแผนก</option>
+              <option value="Refine-LE">Refine-LE</option>
+              <option value="Refine-SE">Refine-SE</option>
+              <option value="Refine-PK">Refine-PK</option>
+              <option value="Refine Maint">Refine Maint</option>
+            </select>
+            <select id="empFilterShift" class="input-select">
+              <option value="ALL">ทุกทีม</option>
+              <option value="A">ทีม A</option>
+              <option value="B">ทีม B</option>
+              <option value="C">ทีม C</option>
+            </select>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="empShowInactive" />
+              <span>แสดงผู้ที่พักใช้งาน/พ้นสภาพ</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-idx">#</th>
+                  <th>ชื่อ-นามสกุล</th>
+                  <th>ตำแหน่ง</th>
+                  <th>แผนก</th>
+                  <th class="text-center">ทีม</th>
+                  <th class="text-center">สถานะ</th>
+                  <th class="text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="empTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: BACKUP & EXPORT ==================== -->
+      <section class="tab-panel" id="tab-backup">
+        <div class="backup-grid">
+          <!-- Shift Rules Reference -->
+          <div class="card info-card">
+            <h3 class="card-title">ตารางกะทำงาน ฝ่ายผลิตน้ำตาลรีไฟน์</h3>
+            <p class="muted-text mb-12">ระบบจะสลับโหมดกะทำงานให้อัตโนมัติตามวันที่เลือกในหน้าเช็คชื่อ</p>
+
+            <div class="schedule-ref-block">
+              <div class="schedule-ref-title badge-regular">วันอังคาร – วันศุกร์ (3 กะปกติ)</div>
+              <ul class="schedule-list">
+                <li><strong>กะ A:</strong> 07:00 – 16:00 น. (9 ชม.)</li>
+                <li><strong>กะ B:</strong> 15:00 – 24:00 น. (9 ชม.)</li>
+                <li><strong>กะ C:</strong> 23:00 – 08:00 น. (9 ชม. ข้ามวัน)</li>
+              </ul>
+            </div>
+
+            <div class="schedule-ref-block">
+              <div class="schedule-ref-title badge-long">วันเสาร์ – วันอาทิตย์ – วันจันทร์ (2 กะยาว)</div>
+              <ul class="schedule-list">
+                <li><strong>กะ A ยาว:</strong> 07:00 – 19:00 น. (12 ชม.)</li>
+                <li><strong>กะ B ยาว:</strong> 19:00 – 07:00 น. (12 ชม. ข้ามวัน)</li>
+              </ul>
+            </div>
+
+            <div class="dept-ref-row">
+              <strong>แผนกทั้งหมด (4 แผนก):</strong>
+              <div class="dept-badges-wrap">
+                <span class="dept-badge dept-le">Refine-LE</span>
+                <span class="dept-badge dept-se">Refine-SE</span>
+                <span class="dept-badge dept-pk">Refine-PK</span>
+                <span class="dept-badge dept-maint">Refine Maint</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Export / Backup Controls -->
+          <div class="card info-card">
+            <h3 class="card-title">สำรองและโอนย้ายข้อมูล</h3>
+            <p class="muted-text mb-12">ข้อมูลทั้งหมดถูกจัดเก็บไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ แนะนำให้สำรองไฟล์ JSON เก็บไว้เป็นประจำ หรือส่งไฟล์ไปเปิดบนเครื่องอื่น</p>
+
+            <div class="backup-actions">
+              <div class="backup-action-row">
+                <div>
+                  <strong>สำรองข้อมูลทั้งหมด (.json)</strong>
+                  <div class="muted-text text-sm">รวมรายชื่อพนักงาน ประวัติเช็คชื่อทุกวัน และชื่อผู้บันทึก</div>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btnBackupJson" type="button">⬇ ดาวน์โหลดไฟล์สำรอง</button>
+              </div>
+
+              <div class="backup-action-row">
+                <div>
+                  <strong>กู้คืนข้อมูลจากไฟล์สำรอง (.json)</strong>
+                  <div class="muted-text text-sm">นำเข้าข้อมูลจากไฟล์ที่เคยสำรองไว้ (จะแทนที่ข้อมูลปัจจุบัน)</div>
+                </div>
+                <div>
+                  <input type="file" id="inputRestoreJson" accept=".json" class="hidden" />
+                  <button class="btn btn-secondary btn-sm" id="btnRestoreJson" type="button">⬆ เลือกไฟล์กู้คืน</button>
+                </div>
+              </div>
+
+              <div class="backup-action-row">
+                <div>
+                  <strong>สร้างข้อมูลเช็คชื่อตัวอย่าง (7 วันล่าสุด)</strong>
+                  <div class="muted-text text-sm">ทดลองเติมข้อมูลจำลองเพื่อให้เห็นภาพหน้าสรุปรายเดือนทันที</div>
+                </div>
+                <button class="btn btn-outline btn-sm" id="btnSeedDemoData" type="button">✨ เติมข้อมูลตัวอย่าง</button>
+              </div>
+
+              <div class="backup-action-row danger-row">
+                <div>
+                  <strong>รีเซ็ตระบบกลับเป็นค่าเริ่มต้น</strong>
+                  <div class="muted-text text-sm">ลบประวัติการเช็คชื่อทั้งหมด และคืนค่ารายชื่อพนักงานเริ่มต้นของระบบ</div>
+                </div>
+                <button class="btn btn-danger btn-sm" id="btnResetAll" type="button">รีเซ็ตข้อมูลทั้งหมด</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT EMPLOYEE ==================== -->
+  <div class="modal-backdrop hidden" id="employeeModal" role="dialog" aria-modal="true" aria-labelledby="empModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="empModalTitle">เพิ่มพนักงานใหม่</h3>
+        <button class="modal-close" data-close-modal="employeeModal" type="button" aria-label="ปิด">&times;</button>
+      </div>
+      <form id="employeeForm">
+        <input type="hidden" id="empId" />
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="empName">ชื่อ-นามสกุล <span class="req">*</span></label>
+            <input type="text" id="empName" class="input-text" placeholder="เช่น นายสมชาย ใจดี" required />
+          </div>
+
+          <div class="form-field">
+            <label for="empPosition">ตำแหน่ง</label>
+            <input type="text" id="empPosition" class="input-text" placeholder="เช่น พนักงานคุมเครื่อง" />
+          </div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="empDept">แผนก <span class="req">*</span></label>
+              <select id="empDept" class="input-select" required>
+                <option value="Refine-LE">Refine-LE</option>
+                <option value="Refine-SE">Refine-SE</option>
+                <option value="Refine-PK">Refine-PK</option>
+                <option value="Refine Maint">Refine Maint</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="empDefaultShift">ทีม <span class="req">*</span></label>
+              <select id="empDefaultShift" class="input-select" required>
+                <option value="A">ทีม A</option>
+                <option value="B">ทีม B</option>
+                <option value="C">ทีม C</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="empActive" checked />
+              <span>สถานะปฏิบัติงานปกติ (แสดงในหน้าเช็คชื่อรายวัน)</span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" data-close-modal="employeeModal" type="button">ยกเลิก</button>
+          <button class="btn btn-primary" type="submit">บันทึกข้อมูลพนักงาน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BULK IMPORT EMPLOYEES ==================== -->
+  <div class="modal-backdrop hidden" id="bulkImportModal" role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="bulkModalTitle">เพิ่มรายชื่อพนักงานหลายคนพร้อมกัน</h3>
+        <button class="modal-close" data-close-modal="bulkImportModal" type="button" aria-label="ปิด">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text mb-8">วางข้อมูล 1 บรรทัดต่อ 1 คน คั่นด้วยเครื่องหมายจุลภาค (<code>,</code>) หรือก๊อปปี้จาก Google Sheets / Excel มาวางได้โดยตรง (คั่นด้วย Tab) ตามลำดับ:</p>
+        <div class="code-hint">ชื่อ-นามสกุล, ตำแหน่ง, แผนก (Refine-LE / Refine-SE / Refine-PK / Refine Maint), ทีม (A / B / C)</div>
+        <textarea id="bulkImportText" class="input-textarea code-textarea" rows="8" placeholder="นายสมศักดิ์ ตั้งใจ, พนักงานผลิต, Refine-LE, A&#10;นางสาวมณีรัตน์ แสงใส, พนักงานบรรจุ, Refine-PK, B"></textarea>
+        <div class="muted-text text-sm mt-6">หมายเหตุ: หากชื่อ-นามสกุลและแผนกซ้ำ ระบบจะอัปเดตตำแหน่งและทีมของพนักงานคนนั้นให้โดยอัตโนมัติ</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close-modal="bulkImportModal" type="button">ยกเลิก</button>
+        <button class="btn btn-primary" id="btnConfirmBulkImport" type="button">นำเข้ารายชื่อ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: QUICK CELL EDIT (MONTHLY) ==================== -->
+  <div class="modal-backdrop hidden" id="cellEditModal" role="dialog" aria-modal="true" aria-labelledby="cellModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="cellModalTitle">แก้ไขการเช็คชื่อ</h3>
+        <button class="modal-close" data-close-modal="cellEditModal" type="button" aria-label="ปิด">&times;</button>
+      </div>
+      <form id="cellEditForm">
+        <input type="hidden" id="cellEmpId" />
+        <input type="hidden" id="cellDate" />
+        <div class="modal-body">
+          <div class="cell-edit-info" id="cellEditInfo"></div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="cellShift">กะที่เข้างาน</label>
+              <select id="cellShift" class="input-select"></select>
+            </div>
+            <div class="form-field">
+              <label for="cellStatus">สถานะการเข้างาน</label>
+              <select id="cellStatus" class="input-select"></select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="cellCheckIn">เวลาเข้าจริง</label>
+            <input type="time" id="cellCheckIn" class="input-text" />
+          </div>
+
+          <div class="form-field">
+            <label for="cellNote">หมายเหตุ</label>
+            <input type="text" id="cellNote" class="input-text" placeholder="ระบุเหตุผลการลา / สาย / ควงกะ..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline text-danger" id="btnCellClear" type="button">ล้างช่องนี้</button>
+          <div class="spacer"></div>
+          <button class="btn btn-outline" data-close-modal="cellEditModal" type="button">ยกเลิก</button>
+          <button class="btn btn-primary" type="submit">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SCHEDULE REFERENCE ==================== -->
+  <div class="modal-backdrop hidden" id="scheduleModal" role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="schedModalTitle">ตารางกะทำงาน ฝ่ายผลิตน้ำตาลรีไฟน์</h3>
+        <button class="modal-close" data-close-modal="scheduleModal" type="button" aria-label="ปิด">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="schedule-ref-block">
+          <div class="schedule-ref-title badge-regular">วันอังคาร – วันศุกร์ (เข้างาน 3 กะปกติ)</div>
+          <ul class="schedule-list">
+            <li><strong>กะ A:</strong> 07:00 – 16:00 น.</li>
+            <li><strong>กะ B:</strong> 15:00 – 24:00 น.</li>
+            <li><strong>กะ C:</strong> 23:00 – 08:00 น. (ข้ามวัน)</li>
+          </ul>
+        </div>
+        <div class="schedule-ref-block">
+          <div class="schedule-ref-title badge-long">วันเสาร์ – วันอาทิตย์ – วันจันทร์ (เข้างาน 2 กะยาว)</div>
+          <ul class="schedule-list">
+            <li><strong>กะ A ยาว:</strong> 07:00 – 19:00 น.</li>
+            <li><strong>กะ B ยาว:</strong> 19:00 – 07:00 น. (ข้ามวัน)</li>
+          </ul>
+        </div>
+        <p class="muted-text text-sm">
+          * ระบบจะตรวจสอบวันในสัปดาห์จากวันที่ที่เลือก และปรับตัวเลือกกะทำงานให้ตรงกับตารางข้างต้นโดยอัตโนมัติ
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close-modal="scheduleModal" type="button">เข้าใจแล้ว</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
