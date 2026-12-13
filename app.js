@@ -3,6 +3,9 @@
 
   // ==================== CONSTANTS & CONFIGURATION ====================
   const STORAGE_KEY = 'refine_sugar_attendance_v3';
+  const SHEETS_CONFIG_KEY = 'refine_sugar_sheets_cfg_v1';
+  // สามารถวาง Google Apps Script Web App URL ไว้ตรงนี้เพื่อให้ทุกเครื่องเชื่อมต่ออัตโนมัติทันที
+  const DEFAULT_SHEETS_API_URL = '';
   const DIVISION_NAME = 'ฝ่ายผลิตน้ำตาลรีไฟน์';
 
   const DEPARTMENTS = [
@@ -134,6 +137,314 @@
     empTeam: 'ALL',
     empShowInactive: false,
   };
+
+  let sheetsCfg = {
+    url: '',
+    autoSync: true,
+    spreadsheetName: '',
+    lastSync: '',
+  };
+
+  let autoSyncTimer = null;
+  let pendingSyncDates = new Set();
+
+  // ==================== GOOGLE SHEETS SYNC ====================
+  function loadSheetsConfig() {
+    // Check ?sheetUrl=... in URL so shared links auto-configure immediately
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const paramUrl = (params.get('sheetUrl') || '').trim();
+      if (paramUrl && paramUrl.startsWith('https://script.google.com/')) {
+        sheetsCfg.url = paramUrl;
+        sheetsCfg.autoSync = true;
+        saveSheetsConfig();
+        if (window.history && window.history.replaceState) {
+          params.delete('sheetUrl');
+          const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+          window.history.replaceState({}, '', clean);
+        }
+        return;
+      }
+    } catch (_) {}
+
+    try {
+      const raw = localStorage.getItem(SHEETS_CONFIG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        sheetsCfg = {
+          url: (parsed.url || DEFAULT_SHEETS_API_URL || '').trim(),
+          autoSync: parsed.autoSync !== false,
+          spreadsheetName: parsed.spreadsheetName || '',
+          lastSync: parsed.lastSync || '',
+        };
+        return;
+      }
+    } catch (_) {}
+
+    sheetsCfg.url = DEFAULT_SHEETS_API_URL;
+  }
+
+  function saveSheetsConfig() {
+    try {
+      localStorage.setItem(SHEETS_CONFIG_KEY, JSON.stringify(sheetsCfg));
+    } catch (_) {}
+  }
+
+  function updateSheetsUI(syncState = 'idle', statusMessage = '') {
+    const pill = document.getElementById('sheetStatusPill');
+    const pillText = document.getElementById('sheetStatusText');
+    const headerPullBtn = document.getElementById('btnHeaderPullSheet');
+    const badge = document.getElementById('sheetConfigBadge');
+    const urlInput = document.getElementById('sheetUrlInput');
+    const autoCheck = document.getElementById('sheetAutoSyncCheck');
+    const statusBox = document.getElementById('sheetConfigStatus');
+
+    const connected = Boolean(sheetsCfg.url);
+
+    if (urlInput && document.activeElement !== urlInput) {
+      urlInput.value = sheetsCfg.url || '';
+    }
+    if (autoCheck) {
+      autoCheck.checked = sheetsCfg.autoSync !== false;
+    }
+    if (headerPullBtn) {
+      headerPullBtn.classList.toggle('hidden', !connected);
+    }
+
+    if (pill && pillText) {
+      pill.classList.remove('is-offline', 'is-connected', 'is-syncing');
+      if (!connected) {
+        pill.classList.add('is-offline');
+        pillText.textContent = 'ยังไม่เชื่อม Google Sheet';
+      } else if (syncState === 'syncing') {
+        pill.classList.add('is-syncing');
+        pillText.textContent = 'กำลังซิงค์ Google Sheet...';
+      } else {
+        pill.classList.add('is-connected');
+        const label = sheetsCfg.spreadsheetName ? `Sheet: ${sheetsCfg.spreadsheetName}` : 'เชื่อม Google Sheet แล้ว';
+        pillText.textContent = sheetsCfg.lastSync ? `${label} (${sheetsCfg.lastSync})` : label;
+      }
+    }
+
+    if (badge) {
+      badge.classList.toggle('is-connected', connected);
+      badge.textContent = connected ? 'เชื่อมต่อแล้ว' : 'ยังไม่เชื่อมต่อ';
+    }
+
+    if (statusBox) {
+      if (statusMessage) {
+        statusBox.textContent = statusMessage;
+      } else if (connected) {
+        const namePart = sheetsCfg.spreadsheetName ? `ไฟล์ "${sheetsCfg.spreadsheetName}"` : 'Google Sheet';
+        const timePart = sheetsCfg.lastSync ? ` • ซิงค์ล่าสุด ${sheetsCfg.lastSync}` : '';
+        statusBox.textContent = `เชื่อมต่อกับ ${namePart} เรียบร้อยแล้ว${timePart}`;
+      } else {
+        statusBox.textContent = 'ยังไม่ได้ตั้งค่าลิงก์ Google Apps Script — กรุณาวาง Web App URL ด้านบนแล้วกด "เชื่อมต่อและทดสอบ"';
+      }
+    }
+  }
+
+  function formatNowHHMM() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  async function sheetsGet(action) {
+    const sep = sheetsCfg.url.includes('?') ? '&' : '?';
+    const res = await fetch(`${sheetsCfg.url}${sep}action=${encodeURIComponent(action)}&_t=${Date.now()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Google Sheet error');
+    return data;
+  }
+
+  async function sheetsPost(payload) {
+    // Use text/plain to avoid CORS preflight OPTIONS with Google Apps Script Web Apps
+    const res = await fetch(sheetsCfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Google Sheet error');
+    return data;
+  }
+
+  function buildRowsForDate(dateStr) {
+    const dayRecs = db.records[dateStr] || {};
+    const rows = [];
+    Object.keys(dayRecs).forEach((empId) => {
+      const rec = dayRecs[empId];
+      if (!rec) return;
+      const emp = db.employees.find((e) => e.id === empId);
+      if (!emp) return;
+      const shiftMeta = getShiftMetaById(rec.shift || '');
+      const stMeta = STATUS_MAP[rec.status || ''] || STATUS_MAP[''];
+      rows.push({
+        date: dateStr,
+        empId: emp.id,
+        name: emp.name,
+        position: emp.position || '',
+        dept: emp.dept,
+        team: getEmpTeam(emp),
+        shiftId: rec.shift || '',
+        shiftLabel: rec.shift ? `${shiftMeta.name}${shiftMeta.time && shiftMeta.time !== '-' ? ' (' + shiftMeta.time + ')' : ''}` : '',
+        statusId: rec.status || '',
+        statusLabel: rec.status ? stMeta.label : 'ยังไม่เช็ค',
+        checkIn: rec.checkIn || '',
+        note: rec.note || '',
+      });
+    });
+    return rows;
+  }
+
+  async function saveDayToGoogleSheets(dateStr, silent = false) {
+    if (!sheetsCfg.url) {
+      if (!silent) {
+        showToast('กรุณาตั้งค่าลิงก์ Google Sheet ในแท็บ "Google Sheet / สำรองข้อมูล" ก่อนครับ', 'error');
+        switchTab('backup');
+      }
+      return false;
+    }
+
+    updateSheetsUI('syncing');
+    try {
+      const rows = buildRowsForDate(dateStr);
+      const data = await sheetsPost({
+        action: 'save_day',
+        date: dateStr,
+        rows,
+        meta: getDayMeta(dateStr),
+        teamShifts: db.teamShifts[dateStr] || {},
+      });
+      sheetsCfg.lastSync = formatNowHHMM();
+      saveSheetsConfig();
+      updateSheetsUI('idle');
+      if (!silent) {
+        showToast(`บันทึกลง Google Sheet สำเร็จ (${data.savedCount || rows.length} รายการ)`, 'success');
+      }
+      return true;
+    } catch (err) {
+      console.error('Google Sheets save_day error:', err);
+      updateSheetsUI('idle', `บันทึกไม่สำเร็จ: ${err.message}`);
+      if (!silent) {
+        showToast(`บันทึกลง Google Sheet ไม่สำเร็จ: ${err.message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  async function saveEmployeesToGoogleSheets(silent = true) {
+    if (!sheetsCfg.url) return false;
+    updateSheetsUI('syncing');
+    try {
+      await sheetsPost({
+        action: 'save_employees',
+        employees: db.employees,
+      });
+      sheetsCfg.lastSync = formatNowHHMM();
+      saveSheetsConfig();
+      updateSheetsUI('idle');
+      if (!silent) showToast('อัปเดตรายชื่อพนักงานขึ้น Google Sheet แล้ว', 'success');
+      return true;
+    } catch (err) {
+      console.error('Google Sheets save_employees error:', err);
+      updateSheetsUI('idle', `ซิงค์รายชื่อไม่สำเร็จ: ${err.message}`);
+      return false;
+    }
+  }
+
+  async function pushAllToGoogleSheets() {
+    if (!sheetsCfg.url) {
+      showToast('กรุณาวางลิงก์ Google Apps Script URL ก่อนครับ', 'error');
+      return;
+    }
+    updateSheetsUI('syncing', 'กำลังส่งรายชื่อพนักงานและข้อมูลเช็คชื่อทั้งหมดขึ้น Google Sheet...');
+    try {
+      const allRows = [];
+      Object.keys(db.records).forEach((dateStr) => {
+        allRows.push(...buildRowsForDate(dateStr));
+      });
+      const data = await sheetsPost({
+        action: 'save_all',
+        employees: db.employees,
+        rows: allRows,
+        meta: db.meta,
+        teamShifts: db.teamShifts,
+      });
+      sheetsCfg.lastSync = formatNowHHMM();
+      saveSheetsConfig();
+      updateSheetsUI(
+        'idle',
+        `ส่งข้อมูลขึ้น Google Sheet สำเร็จ: พนักงาน ${data.employeeCount} คน, รายการเช็คชื่อ ${data.savedCount} รายการ (${sheetsCfg.lastSync})`
+      );
+      showToast(`ส่งข้อมูลทั้งหมดขึ้น Google Sheet เรียบร้อย (${data.employeeCount} คน, ${data.savedCount} รายการ)`, 'success');
+    } catch (err) {
+      console.error('Google Sheets save_all error:', err);
+      updateSheetsUI('idle', `ส่งข้อมูลไม่สำเร็จ: ${err.message}`);
+      showToast(`ส่งข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+    }
+  }
+
+  async function pullFromGoogleSheets(silent = false) {
+    if (!sheetsCfg.url) {
+      if (!silent) showToast('ยังไม่ได้เชื่อมต่อ Google Sheet', 'error');
+      return false;
+    }
+    updateSheetsUI('syncing', 'กำลังดึงข้อมูลล่าสุดจาก Google Sheet...');
+    try {
+      const data = await sheetsGet('load');
+      if (data.spreadsheetName) sheetsCfg.spreadsheetName = data.spreadsheetName;
+
+      // Only overwrite local employees if Google Sheet already has employees
+      if (Array.isArray(data.employees) && data.employees.length > 0) {
+        db.employees = data.employees.map(normalizeEmployee);
+      }
+      if (data.records && typeof data.records === 'object') {
+        db.records = data.records;
+      }
+      if (data.meta && typeof data.meta === 'object') {
+        db.meta = data.meta;
+      }
+      if (data.teamShifts && typeof data.teamShifts === 'object') {
+        db.teamShifts = data.teamShifts;
+      }
+      saveDatabase(false);
+
+      sheetsCfg.lastSync = formatNowHHMM();
+      saveSheetsConfig();
+      updateNavCount();
+      renderDaily();
+      if (ui.activeTab === 'monthly') renderMonthly();
+      if (ui.activeTab === 'employees') renderEmployees();
+      updateSheetsUI('idle');
+      if (!silent) {
+        showToast(`ดึงข้อมูลล่าสุดจาก "${sheetsCfg.spreadsheetName || 'Google Sheet'}" เรียบร้อยแล้ว`, 'success');
+      }
+      return true;
+    } catch (err) {
+      console.error('Google Sheets load error:', err);
+      updateSheetsUI('idle', `ดึงข้อมูลไม่สำเร็จ: ${err.message}`);
+      if (!silent) {
+        showToast(`ดึงข้อมูลจาก Google Sheet ไม่สำเร็จ: ${err.message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  function scheduleAutoSyncDay(dateStr) {
+    if (!sheetsCfg.url || !sheetsCfg.autoSync) return;
+    pendingSyncDates.add(dateStr);
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(async () => {
+      const dates = Array.from(pendingSyncDates);
+      pendingSyncDates.clear();
+      for (const d of dates) {
+        await saveDayToGoogleSheets(d, true);
+      }
+    }, 1500);
+  }
 
   // ==================== UTILITIES ====================
   function escapeHtml(str) {
@@ -316,6 +627,7 @@
       db.records[dateStr][empId] = next;
     }
     saveDatabase();
+    scheduleAutoSyncDay(dateStr);
   }
 
   function clearRecord(dateStr, empId) {
@@ -325,6 +637,7 @@
         delete db.records[dateStr];
       }
       saveDatabase();
+      scheduleAutoSyncDay(dateStr);
     }
   }
 
@@ -335,6 +648,7 @@
   function setDayMeta(dateStr, patch) {
     db.meta[dateStr] = { ...getDayMeta(dateStr), ...patch };
     saveDatabase();
+    scheduleAutoSyncDay(dateStr);
   }
 
   // ==================== TOAST & MODALS ====================
@@ -405,6 +719,7 @@
     if (!db.teamShifts[dateStr]) db.teamShifts[dateStr] = {};
     db.teamShifts[dateStr][getTeamShiftKey(dept, team)] = shiftId;
     saveDatabase();
+    scheduleAutoSyncDay(dateStr);
   }
 
   // ==================== TAB 1: DAILY RENDERING (3-STEP FLOW) ====================
@@ -1411,6 +1726,9 @@
       showToast('ล้างสถานะที่แสดงเรียบร้อยแล้ว');
     });
 
+    document.getElementById('btnSyncDayToSheet').addEventListener('click', () => {
+      saveDayToGoogleSheets(ui.dailyDate, false);
+    });
     document.getElementById('btnExportDailyExcel').addEventListener('click', exportDailyExcel);
     document.getElementById('btnPrintDaily').addEventListener('click', () => triggerPrint('portrait'));
 
@@ -1566,6 +1884,7 @@
       closeModal('employeeModal');
       renderEmployees();
       updateNavCount();
+      if (sheetsCfg.url && sheetsCfg.autoSync) saveEmployeesToGoogleSheets(true);
     });
 
     document.getElementById('empTableBody').addEventListener('click', (e) => {
@@ -1582,6 +1901,7 @@
         saveDatabase();
         renderEmployees();
         updateNavCount();
+        if (sheetsCfg.url && sheetsCfg.autoSync) saveEmployeesToGoogleSheets(true);
         showToast(emp.active ? `เปิดใช้งาน "${emp.name}" แล้ว` : `พักใช้งาน "${emp.name}" แล้ว (ประวัติเดิมยังอยู่ครบ)`);
       } else if (btn.classList.contains('js-emp-delete')) {
         if (!confirm(`ต้องการลบ "${emp.name}" ออกจากรายชื่อพนักงานใช่หรือไม่?\n(แนะนำให้ใช้ปุ่ม "พักใช้" หากต้องการเก็บประวัติเช็คชื่อเดิมไว้)`)) {
@@ -1591,6 +1911,7 @@
         saveDatabase();
         renderEmployees();
         updateNavCount();
+        if (sheetsCfg.url && sheetsCfg.autoSync) saveEmployeesToGoogleSheets(true);
         showToast(`ลบ "${emp.name}" ออกจากระบบแล้ว`);
       }
     });
@@ -1650,7 +1971,77 @@
       closeModal('bulkImportModal');
       renderEmployees();
       updateNavCount();
+      if (sheetsCfg.url && sheetsCfg.autoSync) saveEmployeesToGoogleSheets(true);
       showToast(`นำเข้าสำเร็จ: เพิ่มใหม่ ${added} คน, อัปเดต ${updated} คน`, 'success');
+    });
+
+    // ---- GOOGLE SHEETS CONFIG EVENTS ----
+    document.getElementById('sheetStatusPill').addEventListener('click', () => {
+      switchTab('backup');
+      setTimeout(() => document.getElementById('sheetUrlInput').focus(), 80);
+    });
+
+    document.getElementById('btnHeaderPullSheet').addEventListener('click', () => {
+      pullFromGoogleSheets(false);
+    });
+
+    document.getElementById('btnSaveAndTestSheet').addEventListener('click', async () => {
+      const url = document.getElementById('sheetUrlInput').value.trim();
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('กรุณาวางลิงก์ที่ขึ้นต้นด้วย https://script.google.com/macros/s/.../exec', 'error');
+        return;
+      }
+      sheetsCfg.url = url;
+      sheetsCfg.autoSync = document.getElementById('sheetAutoSyncCheck').checked;
+      saveSheetsConfig();
+      updateSheetsUI('syncing', 'กำลังทดสอบการเชื่อมต่อกับ Google Sheet...');
+      try {
+        const res = await sheetsGet('ping');
+        sheetsCfg.spreadsheetName = res.spreadsheetName || '';
+        sheetsCfg.lastSync = formatNowHHMM();
+        saveSheetsConfig();
+        updateSheetsUI('idle', `เชื่อมต่อสำเร็จกับไฟล์ "${sheetsCfg.spreadsheetName}" — กด "ส่งรายชื่อ + ข้อมูลทั้งหมดขึ้น Sheet" หากเป็นการเริ่มใช้ครั้งแรก`);
+        showToast(`เชื่อมต่อไฟล์ "${sheetsCfg.spreadsheetName}" สำเร็จ!`, 'success');
+      } catch (err) {
+        updateSheetsUI('idle', `เชื่อมต่อไม่สำเร็จ: ${err.message} (ตรวจสอบว่าตั้งค่า Who has access = Anyone แล้ว)`);
+        showToast(`เชื่อมต่อไม่สำเร็จ: ${err.message}`, 'error');
+      }
+    });
+
+    document.getElementById('sheetAutoSyncCheck').addEventListener('change', (e) => {
+      sheetsCfg.autoSync = e.target.checked;
+      saveSheetsConfig();
+    });
+
+    document.getElementById('btnDisconnectSheet').addEventListener('click', () => {
+      if (!sheetsCfg.url) return;
+      if (!confirm('ต้องการยกเลิกการเชื่อมต่อ Google Sheet บนเครื่องนี้ใช่หรือไม่?')) return;
+      sheetsCfg = { url: '', autoSync: true, spreadsheetName: '', lastSync: '' };
+      saveSheetsConfig();
+      updateSheetsUI('idle');
+      showToast('ยกเลิกการเชื่อมต่อ Google Sheet แล้ว');
+    });
+
+    document.getElementById('btnPushAllToSheet').addEventListener('click', () => {
+      pushAllToGoogleSheets();
+    });
+
+    document.getElementById('btnPullAllFromSheet').addEventListener('click', () => {
+      pullFromGoogleSheets(false);
+    });
+
+    document.getElementById('btnCopyShareLink').addEventListener('click', async () => {
+      if (!sheetsCfg.url) {
+        showToast('กรุณาเชื่อมต่อ Google Sheet ก่อนคัดลอกลิงก์แชร์ครับ', 'error');
+        return;
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}?sheetUrl=${encodeURIComponent(sheetsCfg.url)}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast('คัดลอกลิงก์แชร์ให้ทีมงานแล้ว! เปิดปุ๊บเชื่อม Google Sheet อัตโนมัติทันที', 'success');
+      } catch (_) {
+        prompt('คัดลอกลิงก์นี้ส่งให้ทีมงาน:', shareUrl);
+      }
     });
 
     // ---- BACKUP & RESTORE EVENTS ----
@@ -1724,10 +2115,15 @@
 
   // ==================== INIT ====================
   function init() {
+    loadSheetsConfig();
     loadDatabase();
     bindEvents();
     updateNavCount();
+    updateSheetsUI('idle');
     renderDaily();
+    if (sheetsCfg.url) {
+      pullFromGoogleSheets(true);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
