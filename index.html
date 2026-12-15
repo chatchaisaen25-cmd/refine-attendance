@@ -54,7 +54,7 @@
       </button>
       <button class="nav-tab" data-tab="monthly" type="button">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-        <span>สรุปรายเดือน</span>
+        <span>สรุปรายสัปดาห์ / รายเดือน</span>
       </button>
       <button class="nav-tab" data-tab="employees" type="button">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -138,13 +138,10 @@
               <input type="text" id="dailySearch" placeholder="ค้นหาชื่อพนักงาน หรือ ตำแหน่ง..." />
             </div>
             <button class="btn btn-primary btn-sm" id="btnMarkAllPresent" type="button">✓ เช็ค "มาปกติ" ทั้งหมด</button>
-            <button class="btn btn-outline btn-sm text-danger" id="btnClearDayFiltered" type="button">ล้างสถานะที่แสดง</button>
           </div>
           <div class="toolbar-right">
-            <button class="btn btn-sheets btn-sm" id="btnSyncDayToSheet" type="button">☁ บันทึกลง Google Sheet</button>
+            <button class="btn btn-sheets btn-sm" id="btnSyncDayToSheet" type="button">☁ บันทึกเช็คชื่อพนักงาน</button>
             <button class="btn btn-secondary btn-sm" id="btnViewAllOverview" type="button">📋 ดูภาพรวมวันนี้ทั้งหมด</button>
-            <button class="btn btn-success btn-sm" id="btnExportDailyExcel" type="button">⬇ ส่งออก Excel</button>
-            <button class="btn btn-dark btn-sm" id="btnPrintDaily" type="button">🖨 พิมพ์ A4</button>
           </div>
         </div>
 
@@ -172,6 +169,11 @@
           <div class="empty-state hidden" id="dailyEmptyState">
             ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก
           </div>
+          <div class="table-footer-actions no-print">
+            <button class="btn btn-outline btn-sm text-danger" id="btnClearDayFiltered" type="button">ล้างสถานะที่แสดง</button>
+            <button class="btn btn-success btn-sm" id="btnExportDailyExcel" type="button">⬇ ส่งออก Excel</button>
+            <button class="btn btn-dark btn-sm" id="btnPrintDaily" type="button">🖨 พิมพ์ A4</button>
+          </div>
         </div>
 
         <!-- Supervisor Sign-off Card -->
@@ -195,13 +197,13 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: MONTHLY MATRIX ==================== -->
+      <!-- ==================== TAB 2: WEEKLY / MONTHLY SUMMARY ==================== -->
       <section class="tab-panel" id="tab-monthly">
         <!-- Print-Only Header -->
         <div class="print-only print-header" id="monthlyPrintHeader">
           <div class="print-header-top">
             <div>
-              <h2>สรุปตารางเช็คชื่อพนักงานเข้างานประจำเดือน</h2>
+              <h2 id="monthlyPrintTitle">สรุปตารางเช็คชื่อพนักงานเข้างานประจำเดือน</h2>
               <p>ฝ่ายผลิตน้ำตาลรีไฟน์</p>
             </div>
             <div class="print-meta-box" id="monthlyPrintMeta"></div>
@@ -210,17 +212,40 @@
 
         <div class="card control-card no-print">
           <div class="control-row control-row-top">
-            <div class="month-controls">
-              <button class="btn btn-outline btn-icon" id="btnPrevMonth" type="button" title="เดือนก่อนหน้า">◀</button>
-              <label for="monthlyMonth" class="sr-only">เลือกเดือน</label>
-              <input type="month" id="monthlyMonth" class="input-date" />
-              <button class="btn btn-outline btn-icon" id="btnNextMonth" type="button" title="เดือนถัดไป">▶</button>
-              <button class="btn btn-outline btn-sm" id="btnThisMonth" type="button">เดือนนี้</button>
+            <div class="summary-period-controls">
+              <!-- Mode Switch: Monthly vs Weekly -->
+              <div class="segmented-toggle" id="summaryModeToggle">
+                <button class="seg-btn active" data-smode="monthly" type="button">รายเดือน</button>
+                <button class="seg-btn" data-smode="weekly" type="button">รายสัปดาห์</button>
+              </div>
+
+              <!-- Monthly Controls -->
+              <div class="month-controls" id="monthlyRangeControls">
+                <button class="btn btn-outline btn-icon" id="btnPrevMonth" type="button" title="เดือนก่อนหน้า">◀</button>
+                <label for="monthlyMonth" class="sr-only">เลือกเดือน</label>
+                <input type="month" id="monthlyMonth" class="input-date" />
+                <button class="btn btn-outline btn-icon" id="btnNextMonth" type="button" title="เดือนถัดไป">▶</button>
+                <button class="btn btn-outline btn-sm" id="btnThisMonth" type="button">เดือนนี้</button>
+              </div>
+
+              <!-- Weekly Controls -->
+              <div class="month-controls hidden" id="weeklyRangeControls">
+                <button class="btn btn-outline btn-icon" id="btnPrevWeek" type="button" title="สัปดาห์ก่อนหน้า">◀</button>
+                <label for="weeklyAnchorDate" class="sr-only">เลือกวันในสัปดาห์</label>
+                <input type="date" id="weeklyAnchorDate" class="input-date" />
+                <button class="btn btn-outline btn-icon" id="btnNextWeek" type="button" title="สัปดาห์ถัดไป">▶</button>
+                <button class="btn btn-outline btn-sm" id="btnThisWeek" type="button">สัปดาห์นี้</button>
+                <select id="weekStartMode" class="input-select input-select-sm" title="รูปแบบรอบสัปดาห์">
+                  <option value="tue">รอบกะ: อังคาร–จันทร์</option>
+                  <option value="mon">ปฏิทิน: จันทร์–อาทิตย์</option>
+                </select>
+                <span class="week-range-badge" id="weekRangeBadge"></span>
+              </div>
             </div>
 
             <div class="toolbar-right">
               <button class="btn btn-success btn-sm" id="btnExportMonthlyExcel" type="button">⬇ ส่งออก Excel รายเดือน</button>
-              <button class="btn btn-dark btn-sm" id="btnPrintMonthly" type="button">🖨 พิมพ์สรุปรายเดือน (แนวนอน)</button>
+              <button class="btn btn-dark btn-sm" id="btnPrintMonthly" type="button">🖨 พิมพ์สรุป (แนวนอน)</button>
             </div>
           </div>
 
@@ -232,6 +257,32 @@
           <div class="filter-group">
             <span class="filter-label">ทีม:</span>
             <div class="pill-group" id="monthlyShiftPills"></div>
+          </div>
+        </div>
+
+        <!-- Department Summary (Moved ABOVE Employee Matrix) -->
+        <div class="card table-card">
+          <div class="card-section-header">
+            <h3 id="monthlySummaryTitle">สรุปยอดการเข้างานรายเดือน แยกตามแผนก</h3>
+            <span class="muted-text" id="monthlySummarySubtitle"></span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table dept-summary-table">
+              <thead>
+                <tr>
+                  <th>แผนก</th>
+                  <th class="text-center">จำนวนพนักงาน</th>
+                  <th class="text-center">มาปกติ</th>
+                  <th class="text-center">สาย</th>
+                  <th class="text-center">ขาดงาน</th>
+                  <th class="text-center">ลา (ป่วย/กิจ/พักร้อน)</th>
+                  <th class="text-center">หยุด (Off)</th>
+                  <th class="text-center">ควงกะ (OT)</th>
+                  <th class="text-center">อัตราการมาทำงาน</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyDeptSummaryBody"></tbody>
+            </table>
           </div>
         </div>
 
@@ -251,38 +302,12 @@
           <span class="legend-hint no-print">* คลิกที่ช่องวันที่ในตารางเพื่อแก้ไขข้อมูลได้ทันที</span>
         </div>
 
-        <!-- Monthly Matrix Table -->
+        <!-- Weekly / Monthly Matrix Table (Employee Roster) -->
         <div class="card table-card">
           <div class="table-responsive matrix-scroll">
             <table class="data-table matrix-table" id="monthlyMatrixTable">
               <thead id="monthlyTableHead"></thead>
               <tbody id="monthlyTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Department Monthly Summary -->
-        <div class="card table-card">
-          <div class="card-section-header">
-            <h3>สรุปยอดการเข้างานรายเดือน แยกตามแผนก</h3>
-            <span class="muted-text" id="monthlySummarySubtitle"></span>
-          </div>
-          <div class="table-responsive">
-            <table class="data-table dept-summary-table">
-              <thead>
-                <tr>
-                  <th>แผนก</th>
-                  <th class="text-center">จำนวนพนักงาน</th>
-                  <th class="text-center">มาปกติ</th>
-                  <th class="text-center">สาย</th>
-                  <th class="text-center">ขาดงาน</th>
-                  <th class="text-center">ลา (ป่วย/กิจ/พักร้อน)</th>
-                  <th class="text-center">หยุด (Off)</th>
-                  <th class="text-center">ควงกะ (OT)</th>
-                  <th class="text-center">อัตราการมาทำงาน</th>
-                </tr>
-              </thead>
-              <tbody id="monthlyDeptSummaryBody"></tbody>
             </table>
           </div>
         </div>
@@ -313,6 +338,7 @@
               <option value="Refine-SE">Refine-SE</option>
               <option value="Refine-PK">Refine-PK</option>
               <option value="Refine Maint">Refine Maint</option>
+              <option value="Re-Pack">Re-Pack</option>
             </select>
             <select id="empFilterShift" class="input-select">
               <option value="ALL">ทุกทีม</option>
@@ -407,12 +433,13 @@
             </div>
 
             <div class="dept-ref-row">
-              <strong>แผนกทั้งหมด (4 แผนก):</strong>
+              <strong>แผนกทั้งหมด (5 แผนก):</strong>
               <div class="dept-badges-wrap">
                 <span class="dept-badge dept-le">Refine-LE</span>
                 <span class="dept-badge dept-se">Refine-SE</span>
                 <span class="dept-badge dept-pk">Refine-PK</span>
                 <span class="dept-badge dept-maint">Refine Maint</span>
+                <span class="dept-badge dept-repack">Re-Pack</span>
               </div>
             </div>
           </div>
@@ -492,6 +519,7 @@
                 <option value="Refine-SE">Refine-SE</option>
                 <option value="Refine-PK">Refine-PK</option>
                 <option value="Refine Maint">Refine Maint</option>
+                <option value="Re-Pack">Re-Pack</option>
               </select>
             </div>
             <div class="form-field">
@@ -528,7 +556,7 @@
       </div>
       <div class="modal-body">
         <p class="muted-text mb-8">วางข้อมูล 1 บรรทัดต่อ 1 คน คั่นด้วยเครื่องหมายจุลภาค (<code>,</code>) หรือก๊อปปี้จาก Google Sheets / Excel มาวางได้โดยตรง (คั่นด้วย Tab) ตามลำดับ:</p>
-        <div class="code-hint">ชื่อ-นามสกุล, ตำแหน่ง, แผนก (Refine-LE / Refine-SE / Refine-PK / Refine Maint), ทีม (A / B / C)</div>
+        <div class="code-hint">ชื่อ-นามสกุล, ตำแหน่ง, แผนก (Refine-LE / Refine-SE / Refine-PK / Refine Maint / Re-Pack), ทีม (A / B / C)</div>
         <textarea id="bulkImportText" class="input-textarea code-textarea" rows="8" placeholder="นายสมศักดิ์ ตั้งใจ, พนักงานผลิต, Refine-LE, A&#10;นางสาวมณีรัตน์ แสงใส, พนักงานบรรจุ, Refine-PK, B"></textarea>
         <div class="muted-text text-sm mt-6">หมายเหตุ: หากชื่อ-นามสกุลและแผนกซ้ำ ระบบจะอัปเดตตำแหน่งและทีมของพนักงานคนนั้นให้โดยอัตโนมัติ</div>
       </div>

@@ -13,6 +13,7 @@
     { id: 'Refine-SE', label: 'Refine-SE', badgeClass: 'dept-se' },
     { id: 'Refine-PK', label: 'Refine-PK', badgeClass: 'dept-pk' },
     { id: 'Refine Maint', label: 'Refine Maint', badgeClass: 'dept-maint' },
+    { id: 'Re-Pack', label: 'Re-Pack', badgeClass: 'dept-repack' },
   ];
 
   const TEAMS = ['A', 'B', 'C'];
@@ -128,7 +129,10 @@
     dailyOverviewMode: false,
     dailySearch: '',
 
+    summaryMode: 'monthly', // 'monthly' | 'weekly'
     monthlyMonth: formatMonthISO(new Date()),
+    weeklyAnchorDate: formatDateISO(new Date()),
+    weekStartMode: 'tue', // 'tue' (อังคาร-จันทร์ รอบกะ) | 'mon' (จันทร์-อาทิตย์)
     monthlyDept: 'ALL',
     monthlyTeam: 'ALL',
 
@@ -322,7 +326,7 @@
       saveSheetsConfig();
       updateSheetsUI('idle');
       if (!silent) {
-        showToast(`บันทึกลง Google Sheet สำเร็จ (${data.savedCount || rows.length} รายการ)`, 'success');
+        showToast(`บันทึกเช็คชื่อพนักงานสำเร็จ (${data.savedCount || rows.length} รายการ)`, 'success');
       }
       return true;
     } catch (err) {
@@ -858,32 +862,32 @@
 
     document.getElementById('dailyKpiGrid').innerHTML = `
       <div class="kpi-card kpi-total">
-        <span class="kpi-label">ยอดพนักงานที่แสดง</span>
+        <span class="kpi-label">ยอดพนักงานทั้งหมด</span>
         <span class="kpi-value">${stats.total}</span>
         <span class="kpi-sub">ยังไม่เช็ค ${stats.unchecked} คน</span>
       </div>
       <div class="kpi-card kpi-present">
-        <span class="kpi-label">มาปฏิบัติงานจริง</span>
+        <span class="kpi-label">พนักงานเข้าปฏิบัติงาน</span>
         <span class="kpi-value">${workingCount}</span>
         <span class="kpi-sub">ปกติ ${stats.present} | OT ${stats.ot}</span>
       </div>
       <div class="kpi-card kpi-late">
-        <span class="kpi-label">มาสาย</span>
+        <span class="kpi-label">พนักงานมาสาย</span>
         <span class="kpi-value">${stats.late}</span>
         <span class="kpi-sub">ระบุเวลาเข้าจริง</span>
       </div>
       <div class="kpi-card kpi-leave">
-        <span class="kpi-label">ลางาน</span>
+        <span class="kpi-label">พนักงานลา</span>
         <span class="kpi-value">${stats.leave}</span>
         <span class="kpi-sub">ป่วย / กิจ / พักร้อน</span>
       </div>
       <div class="kpi-card kpi-absent">
-        <span class="kpi-label">ขาดงาน</span>
+        <span class="kpi-label">พนักงานขาดงาน</span>
         <span class="kpi-value">${stats.absent}</span>
         <span class="kpi-sub">ไม่แจ้งล่วงหน้า</span>
       </div>
       <div class="kpi-card kpi-off">
-        <span class="kpi-label">หยุดประจำสัปดาห์</span>
+        <span class="kpi-label">พนักงานหยุด (Day off)</span>
         <span class="kpi-value">${stats.off}</span>
         <span class="kpi-sub">Day Off / พักกะ</span>
       </div>
@@ -1028,6 +1032,66 @@
     return days;
   }
 
+  function getDaysInWeek(anchorDateStr, startMode = 'tue') {
+    const anchor = parseLocalDate(anchorDateStr);
+    const startDow = startMode === 'mon' ? 1 : 2; // 1=Mon, 2=Tue
+    const diff = (anchor.getDay() - startDow + 7) % 7;
+    const start = new Date(anchor);
+    start.setDate(anchor.getDate() - diff);
+
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const dateStr = formatDateISO(d);
+      const sched = getDayScheduleInfo(dateStr);
+      days.push({
+        day: d.getDate(),
+        month: d.getMonth() + 1,
+        dateStr,
+        ...sched,
+      });
+    }
+    return days;
+  }
+
+  function formatShortThaiDate(dateStr) {
+    const d = parseLocalDate(dateStr);
+    const monthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    return `${THAI_DAYS_SHORT[d.getDay()]} ${d.getDate()} ${monthsShort[d.getMonth()]} ${d.getFullYear() + 543}`;
+  }
+
+  function getSummaryPeriodInfo() {
+    if (ui.summaryMode === 'weekly') {
+      const days = getDaysInWeek(ui.weeklyAnchorDate, ui.weekStartMode);
+      const first = days[0];
+      const last = days[days.length - 1];
+      const rangeLabel = `${formatShortThaiDate(first.dateStr)} – ${formatShortThaiDate(last.dateStr)}`;
+      return {
+        isWeekly: true,
+        days,
+        title: 'สรุปยอดการเข้างานรายสัปดาห์ แยกตามแผนก',
+        printTitle: 'สรุปตารางเช็คชื่อพนักงานเข้างานรายสัปดาห์',
+        periodLabel: `รายสัปดาห์ (${rangeLabel})`,
+        shortRange: rangeLabel,
+        exportBtnText: '⬇ ส่งออก Excel รายสัปดาห์',
+        fileTag: `สัปดาห์_${first.dateStr}_ถึง_${last.dateStr}`,
+      };
+    }
+    const days = getDaysInMonth(ui.monthlyMonth);
+    const monthLabel = formatThaiMonth(ui.monthlyMonth);
+    return {
+      isWeekly: false,
+      days,
+      title: 'สรุปยอดการเข้างานรายเดือน แยกตามแผนก',
+      printTitle: 'สรุปตารางเช็คชื่อพนักงานเข้างานประจำเดือน',
+      periodLabel: `ประจำเดือน ${monthLabel}`,
+      shortRange: monthLabel,
+      exportBtnText: '⬇ ส่งออก Excel รายเดือน',
+      fileTag: `เดือน_${ui.monthlyMonth}`,
+    };
+  }
+
   function getMonthlyFilteredEmployees() {
     return db.employees.filter((emp) => {
       if (!emp.active) return false;
@@ -1038,8 +1102,26 @@
   }
 
   function renderMonthly() {
+    const period = getSummaryPeriodInfo();
+    const { days, isWeekly } = period;
+
+    // Sync mode toggle buttons & range controls
+    document.querySelectorAll('#summaryModeToggle [data-smode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.smode === ui.summaryMode);
+    });
+    document.getElementById('monthlyRangeControls').classList.toggle('hidden', isWeekly);
+    document.getElementById('weeklyRangeControls').classList.toggle('hidden', !isWeekly);
+
     const monthInput = document.getElementById('monthlyMonth');
     if (monthInput.value !== ui.monthlyMonth) monthInput.value = ui.monthlyMonth;
+    const weekInput = document.getElementById('weeklyAnchorDate');
+    if (weekInput.value !== ui.weeklyAnchorDate) weekInput.value = ui.weeklyAnchorDate;
+    const weekStartSel = document.getElementById('weekStartMode');
+    if (weekStartSel.value !== ui.weekStartMode) weekStartSel.value = ui.weekStartMode;
+    document.getElementById('weekRangeBadge').textContent = period.shortRange;
+    document.getElementById('btnExportMonthlyExcel').textContent = period.exportBtnText;
+    document.getElementById('monthlyPrintTitle').textContent = period.printTitle;
+    document.getElementById('monthlySummaryTitle').textContent = period.title;
 
     document.getElementById('monthlyDeptPills').innerHTML = [
       `<button class="pill ${ui.monthlyDept === 'ALL' ? 'active' : ''}" data-mdept="ALL" type="button">ทุกแผนก</button>`,
@@ -1059,24 +1141,108 @@
       )
       .join('');
 
-    const days = getDaysInMonth(ui.monthlyMonth);
     const list = getMonthlyFilteredEmployees();
+    const deptFilterText = ui.monthlyDept === 'ALL' ? 'ทุกแผนก' : ui.monthlyDept;
+    const teamFilterText = ui.monthlyTeam === 'ALL' ? 'ทุกทีม' : 'ทีม ' + ui.monthlyTeam;
 
     document.getElementById('monthlyPrintMeta').innerHTML = `
-      <div><strong>ประจำเดือน:</strong> ${escapeHtml(formatThaiMonth(ui.monthlyMonth))}</div>
-      <div><strong>แผนก:</strong> ${escapeHtml(ui.monthlyDept === 'ALL' ? 'ทุกแผนก' : ui.monthlyDept)} | <strong>ทีม:</strong> ${escapeHtml(ui.monthlyTeam === 'ALL' ? 'ทุกทีม' : 'ทีม ' + ui.monthlyTeam)}</div>
+      <div><strong>ช่วงเวลา:</strong> ${escapeHtml(period.periodLabel)}</div>
+      <div><strong>แผนก:</strong> ${escapeHtml(deptFilterText)} | <strong>ทีม:</strong> ${escapeHtml(teamFilterText)}</div>
     `;
 
+    // ---- 1. DEPARTMENT SUMMARY (ABOVE MATRIX, FILTERED BY DEPT + TEAM + PERIOD) ----
+    document.getElementById('monthlySummarySubtitle').textContent = `${period.periodLabel} • แผนก: ${deptFilterText} • ทีม: ${teamFilterText}`;
+    const visibleDepts = ui.monthlyDept === 'ALL' ? DEPARTMENTS : DEPARTMENTS.filter((d) => d.id === ui.monthlyDept);
+    const activeEmps = db.employees.filter(
+      (e) => e.active && (ui.monthlyTeam === 'ALL' || getEmpTeam(e) === ui.monthlyTeam)
+    );
+
+    const deptTotals = visibleDepts.map((dept) => {
+      const emps = activeEmps.filter((e) => e.dept === dept.id);
+      const t = { dept, empCount: emps.length, present: 0, late: 0, absent: 0, leave: 0, off: 0, ot: 0 };
+      emps.forEach((emp) => {
+        days.forEach((d) => {
+          const rec = getRecord(d.dateStr, emp.id);
+          if (!rec || !rec.status) return;
+          if (rec.status === 'present') t.present++;
+          else if (rec.status === 'late') t.late++;
+          else if (rec.status === 'absent') t.absent++;
+          else if (rec.status === 'sick' || rec.status === 'personal' || rec.status === 'vacation') t.leave++;
+          else if (rec.status === 'off') t.off++;
+          else if (rec.status === 'ot') t.ot++;
+        });
+      });
+      return t;
+    });
+
+    const grand = deptTotals.reduce(
+      (acc, x) => ({
+        empCount: acc.empCount + x.empCount,
+        present: acc.present + x.present,
+        late: acc.late + x.late,
+        absent: acc.absent + x.absent,
+        leave: acc.leave + x.leave,
+        off: acc.off + x.off,
+        ot: acc.ot + x.ot,
+      }),
+      { empCount: 0, present: 0, late: 0, absent: 0, leave: 0, off: 0, ot: 0 }
+    );
+
+    function calcRate(t) {
+      const worked = t.present + t.late + t.ot;
+      const denom = worked + t.absent + t.leave;
+      if (denom === 0) return '-';
+      return ((worked / denom) * 100).toFixed(1) + '%';
+    }
+
+    const totalLabel =
+      ui.monthlyDept === 'ALL'
+        ? `รวมทั้งฝ่ายผลิตน้ำตาลรีไฟน์${ui.monthlyTeam !== 'ALL' ? ' (ทีม ' + ui.monthlyTeam + ')' : ''}`
+        : `รวมแผนก ${ui.monthlyDept}${ui.monthlyTeam !== 'ALL' ? ' (ทีม ' + ui.monthlyTeam + ')' : ''}`;
+
+    const summaryRows = deptTotals.map(
+      (t) => `
+        <tr>
+          <td><span class="dept-badge ${t.dept.badgeClass}">${escapeHtml(t.dept.label)}</span></td>
+          <td class="text-center"><strong>${t.empCount}</strong></td>
+          <td class="text-center">${t.present}</td>
+          <td class="text-center">${t.late}</td>
+          <td class="text-center">${t.absent}</td>
+          <td class="text-center">${t.leave}</td>
+          <td class="text-center">${t.off}</td>
+          <td class="text-center">${t.ot}</td>
+          <td class="text-center"><strong>${calcRate(t)}</strong></td>
+        </tr>`
+    );
+
+    if (visibleDepts.length > 1) {
+      summaryRows.push(`
+      <tr style="background:#f1f5f9;font-weight:700;">
+        <td>${escapeHtml(totalLabel)}</td>
+        <td class="text-center">${grand.empCount}</td>
+        <td class="text-center">${grand.present}</td>
+        <td class="text-center">${grand.late}</td>
+        <td class="text-center">${grand.absent}</td>
+        <td class="text-center">${grand.leave}</td>
+        <td class="text-center">${grand.off}</td>
+        <td class="text-center">${grand.ot}</td>
+        <td class="text-center">${calcRate(grand)}</td>
+      </tr>`);
+    }
+
+    document.getElementById('monthlyDeptSummaryBody').innerHTML = summaryRows.join('');
+
+    // ---- 2. EMPLOYEE MATRIX TABLE (BELOW SUMMARY) ----
     const thead = document.getElementById('monthlyTableHead');
     thead.innerHTML = `
       <tr>
-        <th class="sticky-col-1">ชื่อ-นามสกุล</th>
+        <th class="sticky-col-1">ชื่อ-สกุล</th>
         <th class="sticky-col-2">แผนก / ทีม</th>
         ${days
           .map(
             (d) => `
           <th class="matrix-day-th ${d.isLong ? 'is-long-day' : ''}" title="${escapeHtml(formatThaiDate(d.dateStr))} — ${escapeHtml(d.modeLabel)}">
-            <div class="matrix-day-num">${d.day}</div>
+            <div class="matrix-day-num">${isWeekly ? `${d.day}/${d.month}` : d.day}</div>
             <div class="matrix-day-dow">${d.thaiDayShort}</div>
           </th>`
           )
@@ -1142,75 +1308,6 @@
         })
         .join('');
     }
-
-    document.getElementById('monthlySummarySubtitle').textContent = `ประจำเดือน ${formatThaiMonth(ui.monthlyMonth)}`;
-    const activeEmps = db.employees.filter((e) => e.active);
-    const deptTotals = DEPARTMENTS.map((dept) => {
-      const emps = activeEmps.filter((e) => e.dept === dept.id);
-      const t = { dept, empCount: emps.length, present: 0, late: 0, absent: 0, leave: 0, off: 0, ot: 0 };
-      emps.forEach((emp) => {
-        days.forEach((d) => {
-          const rec = getRecord(d.dateStr, emp.id);
-          if (!rec || !rec.status) return;
-          if (rec.status === 'present') t.present++;
-          else if (rec.status === 'late') t.late++;
-          else if (rec.status === 'absent') t.absent++;
-          else if (rec.status === 'sick' || rec.status === 'personal' || rec.status === 'vacation') t.leave++;
-          else if (rec.status === 'off') t.off++;
-          else if (rec.status === 'ot') t.ot++;
-        });
-      });
-      return t;
-    });
-
-    const grand = deptTotals.reduce(
-      (acc, x) => ({
-        empCount: acc.empCount + x.empCount,
-        present: acc.present + x.present,
-        late: acc.late + x.late,
-        absent: acc.absent + x.absent,
-        leave: acc.leave + x.leave,
-        off: acc.off + x.off,
-        ot: acc.ot + x.ot,
-      }),
-      { empCount: 0, present: 0, late: 0, absent: 0, leave: 0, off: 0, ot: 0 }
-    );
-
-    function calcRate(t) {
-      const worked = t.present + t.late + t.ot;
-      const denom = worked + t.absent + t.leave;
-      if (denom === 0) return '-';
-      return ((worked / denom) * 100).toFixed(1) + '%';
-    }
-
-    document.getElementById('monthlyDeptSummaryBody').innerHTML = [
-      ...deptTotals.map(
-        (t) => `
-        <tr>
-          <td><span class="dept-badge ${t.dept.badgeClass}">${escapeHtml(t.dept.label)}</span></td>
-          <td class="text-center"><strong>${t.empCount}</strong></td>
-          <td class="text-center">${t.present}</td>
-          <td class="text-center">${t.late}</td>
-          <td class="text-center">${t.absent}</td>
-          <td class="text-center">${t.leave}</td>
-          <td class="text-center">${t.off}</td>
-          <td class="text-center">${t.ot}</td>
-          <td class="text-center"><strong>${calcRate(t)}</strong></td>
-        </tr>`
-      ),
-      `
-      <tr style="background:#f1f5f9;font-weight:700;">
-        <td>รวมทั้งฝ่ายผลิตน้ำตาลรีไฟน์</td>
-        <td class="text-center">${grand.empCount}</td>
-        <td class="text-center">${grand.present}</td>
-        <td class="text-center">${grand.late}</td>
-        <td class="text-center">${grand.absent}</td>
-        <td class="text-center">${grand.leave}</td>
-        <td class="text-center">${grand.off}</td>
-        <td class="text-center">${grand.ot}</td>
-        <td class="text-center">${calcRate(grand)}</td>
-      </tr>`,
-    ].join('');
   }
 
   function openCellEditModal(empId, dateStr) {
@@ -1414,12 +1511,15 @@
   }
 
   function exportMonthlyExcel() {
-    const days = getDaysInMonth(ui.monthlyMonth);
+    const period = getSummaryPeriodInfo();
+    const { days, isWeekly } = period;
     const list = getMonthlyFilteredEmployees();
+    const deptText = ui.monthlyDept === 'ALL' ? 'ทุกแผนก' : ui.monthlyDept;
+    const teamText = ui.monthlyTeam === 'ALL' ? 'ทุกทีม' : 'ทีม ' + ui.monthlyTeam;
 
     const headerDays = days
       .map(
-        (d) => `<th style="background:${d.isLong ? '#d97706' : '#1e3a8a'};color:#fff;">${d.day}<br/>${d.thaiDayShort}</th>`
+        (d) => `<th style="background:${d.isLong ? '#d97706' : '#1e3a8a'};color:#fff;">${isWeekly ? `${d.day}/${d.month}` : d.day}<br/>${d.thaiDayShort}</th>`
       )
       .join('');
 
@@ -1470,12 +1570,12 @@
       </head>
       <body>
         <table>
-          <tr><td colspan="${days.length + 9}" style="font-size:14pt;font-weight:bold;border:none;">สรุปตารางเช็คชื่อพนักงานเข้างานประจำเดือน ${escapeHtml(formatThaiMonth(ui.monthlyMonth))} — ${DIVISION_NAME}</td></tr>
-          <tr><td colspan="${days.length + 9}" style="border:none;">สัญลักษณ์: ✓=มาปกติ, ส=สาย, ข=ขาดงาน, ป=ลาป่วย, ก=ลากิจ, พ=พักร้อน, ห=หยุด(Off), OT=ควงกะ | หัวคอลัมน์สีส้ม = วันเสาร์-อาทิตย์-จันทร์ (กะยาว 12 ชม.)</td></tr>
+          <tr><td colspan="${days.length + 9}" style="font-size:14pt;font-weight:bold;border:none;">${escapeHtml(period.printTitle)} ${escapeHtml(period.periodLabel)} — ${DIVISION_NAME}</td></tr>
+          <tr><td colspan="${days.length + 9}" style="border:none;">แผนก: ${escapeHtml(deptText)} | ทีม: ${escapeHtml(teamText)} | สัญลักษณ์: ✓=มาปกติ, ส=สาย, ข=ขาดงาน, ป=ลาป่วย, ก=ลากิจ, พ=พักร้อน, ห=หยุด(Off), OT=ควงกะ</td></tr>
           <tr><td colspan="${days.length + 9}" style="border:none;"></td></tr>
           <thead>
             <tr>
-              <th>ชื่อ-นามสกุล</th>
+              <th>ชื่อ-สกุล</th>
               <th>แผนก</th>
               <th>ทีม</th>
               ${headerDays}
@@ -1493,8 +1593,8 @@
       </html>
     `;
 
-    downloadBlob('\uFEFF' + html, `สรุปรายเดือน_${DIVISION_NAME}_${ui.monthlyMonth}.xls`, 'application/vnd.ms-excel;charset=utf-8');
-    showToast('ส่งออกไฟล์ Excel รายเดือนเรียบร้อยแล้ว', 'success');
+    downloadBlob('\uFEFF' + html, `สรุป_${DIVISION_NAME}_${period.fileTag}.xls`, 'application/vnd.ms-excel;charset=utf-8');
+    showToast(`ส่งออกไฟล์ Excel (${isWeekly ? 'รายสัปดาห์' : 'รายเดือน'}) เรียบร้อยแล้ว`, 'success');
   }
 
   // ==================== PRINT HELPER ====================
@@ -1744,7 +1844,14 @@
       });
     });
 
-    // ---- MONTHLY EVENTS ----
+    // ---- WEEKLY / MONTHLY SUMMARY EVENTS ----
+    document.getElementById('summaryModeToggle').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-smode]');
+      if (!btn) return;
+      ui.summaryMode = btn.dataset.smode;
+      renderMonthly();
+    });
+
     document.getElementById('monthlyMonth').addEventListener('change', (e) => {
       if (e.target.value) {
         ui.monthlyMonth = e.target.value;
@@ -1761,6 +1868,29 @@
     });
     document.getElementById('btnThisMonth').addEventListener('click', () => {
       ui.monthlyMonth = formatMonthISO(new Date());
+      renderMonthly();
+    });
+
+    document.getElementById('weeklyAnchorDate').addEventListener('change', (e) => {
+      if (e.target.value) {
+        ui.weeklyAnchorDate = e.target.value;
+        renderMonthly();
+      }
+    });
+    document.getElementById('btnPrevWeek').addEventListener('click', () => {
+      ui.weeklyAnchorDate = shiftDateByDays(ui.weeklyAnchorDate, -7);
+      renderMonthly();
+    });
+    document.getElementById('btnNextWeek').addEventListener('click', () => {
+      ui.weeklyAnchorDate = shiftDateByDays(ui.weeklyAnchorDate, 7);
+      renderMonthly();
+    });
+    document.getElementById('btnThisWeek').addEventListener('click', () => {
+      ui.weeklyAnchorDate = formatDateISO(new Date());
+      renderMonthly();
+    });
+    document.getElementById('weekStartMode').addEventListener('change', (e) => {
+      ui.weekStartMode = e.target.value;
       renderMonthly();
     });
 

@@ -368,6 +368,53 @@ html, body {
   flex-wrap: wrap;
 }
 
+.summary-period-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.segmented-toggle {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 5px 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.seg-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.week-range-badge {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 .input-date, .input-text, .input-select, .input-textarea {
   font-family: inherit;
   font-size: 0.95rem;
@@ -716,6 +763,17 @@ html, body {
   overflow: hidden;
 }
 
+.table-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--border);
+}
+
 .card-section-header {
   padding: 14px 18px;
   border-bottom: 1px solid var(--border);
@@ -810,6 +868,7 @@ html, body {
 .dept-se { background: #ccfbf1; color: #0f766e; }
 .dept-pk { background: #fef3c7; color: #b45309; }
 .dept-maint { background: #ffe4e6; color: #be123c; }
+.dept-repack { background: #ede9fe; color: #6d28d9; }
 
 .shift-tag {
   display: inline-block;
@@ -1426,7 +1485,10 @@ html, body {
     padding: 0 10px;
   }
   .app-main {
-    padding: 12px 10px 28px;
+    padding: 12px 10px 64px;
+  }
+  .table-footer-actions {
+    justify-content: flex-start;
   }
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
