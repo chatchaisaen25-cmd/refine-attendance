@@ -971,14 +971,14 @@
                 <div class="emp-name-main">${escapeHtml(emp.name)}</div>
                 <div class="emp-pos-sub">${escapeHtml(emp.position || '-')}</div>
               </td>
-              <td class="col-dept"><span class="dept-badge ${getDeptBadgeClass(emp.dept)}">${escapeHtml(emp.dept)}</span></td>
-              <td class="col-team"><span class="shift-tag">ทีม ${escapeHtml(team)}</span></td>
-              <td class="col-shift">${shiftSelectHtml}</td>
               <td class="col-status">${statusSelectHtml}</td>
               <td class="col-time">
                 <input type="time" class="row-time js-time-input" data-emp-id="${escapeHtml(emp.id)}" value="${escapeHtml(checkIn)}" />
                 <span class="print-val">${escapeHtml(checkIn || '-')}</span>
               </td>
+              <td class="col-dept"><span class="dept-badge ${getDeptBadgeClass(emp.dept)}">${escapeHtml(emp.dept)}</span></td>
+              <td class="col-team"><span class="shift-tag">ทีม ${escapeHtml(team)}</span></td>
+              <td class="col-shift">${shiftSelectHtml}</td>
               <td class="col-note">
                 <input type="text" class="row-note js-note-input" data-emp-id="${escapeHtml(emp.id)}" value="${escapeHtml(note)}" placeholder="หมายเหตุ..." />
                 <span class="print-val">${escapeHtml(note)}</span>
@@ -1356,11 +1356,11 @@
             <td style="text-align:center;">${idx + 1}</td>
             <td>${escapeHtml(emp.name)}</td>
             <td>${escapeHtml(emp.position || '')}</td>
+            <td>${escapeHtml(rec && rec.status ? stMeta.label : 'ยังไม่เช็ค')}</td>
+            <td style="text-align:center;">${escapeHtml(rec ? rec.checkIn : '')}</td>
             <td>${escapeHtml(emp.dept)}</td>
             <td style="text-align:center;">ทีม ${escapeHtml(getEmpTeam(emp))}</td>
             <td>${escapeHtml(shiftMeta.name)} ${shiftMeta.time !== '-' ? '(' + escapeHtml(shiftMeta.time) + ')' : ''}</td>
-            <td>${escapeHtml(rec && rec.status ? stMeta.label : 'ยังไม่เช็ค')}</td>
-            <td style="text-align:center;">${escapeHtml(rec ? rec.checkIn : '')}</td>
             <td>${escapeHtml(rec ? rec.note : '')}</td>
           </tr>
         `;
@@ -1388,13 +1388,13 @@
           <thead>
             <tr>
               <th>ลำดับ</th>
-              <th>ชื่อ-นามสกุล</th>
+              <th>ชื่อ-สกุล</th>
               <th>ตำแหน่ง</th>
+              <th>สถานะการเข้างาน</th>
+              <th>เวลาเข้าจริง</th>
               <th>แผนก</th>
               <th>ทีม</th>
               <th>กะที่เข้างาน</th>
-              <th>สถานะการเข้างาน</th>
-              <th>เวลาเข้าจริง</th>
               <th>หมายเหตุ</th>
             </tr>
           </thead>
