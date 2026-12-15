@@ -5,7 +5,7 @@
   const STORAGE_KEY = 'refine_sugar_attendance_v3';
   const SHEETS_CONFIG_KEY = 'refine_sugar_sheets_cfg_v1';
   // สามารถวาง Google Apps Script Web App URL ไว้ตรงนี้เพื่อให้ทุกเครื่องเชื่อมต่ออัตโนมัติทันที
-  const DEFAULT_SHEETS_API_URL = '';
+  const DEFAULT_SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbwHqFvu4gK0A-ie6pwhYPvRH-m0PTpgaTaEWD1ajBC-pZ1_n97ZF_-uIvjFKnAt0dQV_g/exec';
   const DIVISION_NAME = 'ฝ่ายผลิตน้ำตาลรีไฟน์';
 
   const DEPARTMENTS = [
@@ -397,9 +397,11 @@
       const data = await sheetsGet('load');
       if (data.spreadsheetName) sheetsCfg.spreadsheetName = data.spreadsheetName;
 
-      // Only overwrite local employees if Google Sheet already has employees
+      // Only overwrite local employees if Google Sheet already has employees; otherwise auto-seed Employees sheet once
       if (Array.isArray(data.employees) && data.employees.length > 0) {
         db.employees = data.employees.map(normalizeEmployee);
+      } else if (db.employees.length > 0) {
+        saveEmployeesToGoogleSheets(true);
       }
       if (data.records && typeof data.records === 'object') {
         db.records = data.records;
