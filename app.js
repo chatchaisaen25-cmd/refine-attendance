@@ -793,10 +793,8 @@
     const deptScope = db.employees.filter((e) => e.active && e.dept === ui.dailyDept);
     document.getElementById('dailyTeamPills').innerHTML = TEAMS.map((t) => {
       const cnt = deptScope.filter((e) => getEmpTeam(e) === t).length;
-      const savedSh = getSavedTeamShift(ui.dailyDate, ui.dailyDept, t);
-      const savedBadge = savedSh ? ` • ${getShiftMetaById(savedSh).name}` : '';
       const active = !ui.dailyOverviewMode && ui.dailyTeam === t;
-      return `<button class="pill ${active ? 'active' : ''}" data-team="${t}" type="button">ทีม ${t} <span class="pill-sub">(${cnt} คน${escapeHtml(savedBadge)})</span></button>`;
+      return `<button class="pill ${active ? 'active' : ''}" data-team="${t}" type="button">ทีม ${t} <span class="pill-sub">(${cnt} คน)</span></button>`;
     }).join('');
 
     // Step 3: Shift Pills (All 5 shifts always selectable: กะ A, กะ B, กะ C, กะ A ยาว, กะ B ยาว)
