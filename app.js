@@ -129,7 +129,7 @@
     dailyOverviewMode: false,
     dailySearch: '',
 
-    summaryMode: 'monthly', // 'daily' | 'weekly' | 'monthly'
+    summaryMode: 'daily', // 'daily' | 'weekly' | 'monthly'
     summaryDayDate: formatDateISO(new Date()),
     monthlyMonth: formatMonthISO(new Date()),
     weeklyAnchorDate: formatDateISO(new Date()),
@@ -1147,6 +1147,11 @@
     document.getElementById('btnExportMonthlyExcel').textContent = period.exportBtnText;
     document.getElementById('monthlyPrintTitle').textContent = period.printTitle;
     document.getElementById('monthlySummaryTitle').textContent = period.title;
+    const mainHead = document.getElementById('summaryMainHeading');
+    if (mainHead) {
+      const modeName = isDaily ? 'รายวัน' : isWeekly ? 'รายสัปดาห์' : 'รายเดือน';
+      mainHead.textContent = `สรุปภาพรวมการเข้างาน${modeName} | ${DIVISION_NAME}`;
+    }
 
     document.getElementById('monthlyDeptPills').innerHTML = [
       `<button class="pill ${ui.monthlyDept === 'ALL' ? 'active' : ''}" data-mdept="ALL" type="button">ทุกแผนก</button>`,
@@ -1213,12 +1218,185 @@
       { empCount: 0, present: 0, late: 0, absent: 0, leave: 0, off: 0, ot: 0 }
     );
 
-    function calcRate(t) {
+    function calcRateNum(t) {
       const worked = t.present + t.late + t.ot;
       const denom = worked + t.absent + t.leave;
-      if (denom === 0) return '-';
-      return ((worked / denom) * 100).toFixed(1) + '%';
+      if (denom === 0) return null;
+      return (worked / denom) * 100;
     }
+
+    function calcRate(t) {
+      const r = calcRateNum(t);
+      return r === null ? '-' : r.toFixed(1) + '%';
+    }
+
+    // ---- RENDER EXECUTIVE DASHBOARD (4 KPI CARDS + DONUT + DEPT BARS) ----
+    const unit = isDaily ? 'คน' : 'ครั้ง';
+    const grandWorked = grand.present + grand.late + grand.ot;
+    const grandDenom = grandWorked + grand.absent + grand.leave;
+    const grandRateNum = calcRateNum(grand);
+    const grandRateText = grandRateNum === null ? '-' : grandRateNum.toFixed(1) + '%';
+
+    // Semi-circle SVG Gauge (arc length = PI * 42 = 131.947)
+    const arcLen = 131.947;
+    const clampedRate = grandRateNum === null ? 0 : Math.max(0, Math.min(100, grandRateNum));
+    const filledArc = (clampedRate / 100) * arcLen;
+    const gaugeColor = grandRateNum === null ? '#cbd5e1' : grandRateNum >= 90 ? '#10b981' : grandRateNum >= 80 ? '#f59e0b' : '#ef4444';
+
+    const lateDeptTags = deptTotals
+      .filter((t) => t.late > 0)
+      .map((t) => `<span class="dash-tag dash-tag-amber">${escapeHtml(t.dept.label)} (${t.late})</span>`)
+      .join('') || '<span class="dash-tag dash-tag-green">ไม่มีพนักงานมาสาย</span>';
+
+    const leaveDeptTags = deptTotals
+      .filter((t) => t.leave > 0)
+      .map((t) => `<span class="dash-tag dash-tag-purple">${escapeHtml(t.dept.label)} (${t.leave})</span>`)
+      .join('') || '<span class="dash-tag dash-tag-slate">ไม่มีลางาน</span>';
+
+    const absentTagClass = grand.absent > 0 ? 'dash-tag-red' : 'dash-tag-slate';
+
+    document.getElementById('summaryDashKpis').innerHTML = `
+      <div class="dash-kpi-card dash-kpi-card-gauge">
+        <div class="dash-kpi-main">
+          <div class="dash-kpi-big">${escapeHtml(grandRateText)}</div>
+          <div class="dash-kpi-sub">อัตราการมาทำงานรวม</div>
+          <div class="dash-kpi-tags">
+            <span class="dash-tag ${grandRateNum !== null && grandRateNum < 95 ? 'dash-tag-amber' : 'dash-tag-green'}">เป้าหมาย ≥ 95.0%</span>
+          </div>
+        </div>
+        <div class="dash-gauge-wrap" aria-hidden="true">
+          <svg viewBox="0 0 110 64" width="106" height="64">
+            <path d="M 13 56 A 42 42 0 0 1 97 56" fill="none" stroke="#e2e8f0" stroke-width="11" stroke-linecap="round" />
+            <path d="M 13 56 A 42 42 0 0 1 97 56" fill="none" stroke="${gaugeColor}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${filledArc.toFixed(2)} ${arcLen.toFixed(2)}" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="dash-kpi-card">
+        <div class="dash-kpi-main">
+          <div class="dash-kpi-big">${grandWorked} / ${grandDenom} ${unit}</div>
+          <div class="dash-kpi-sub">มาปฏิบัติงานจริง</div>
+        </div>
+        <div class="dash-kpi-tags">
+          <span class="dash-tag dash-tag-blue">มาปกติ ${grand.present} • OT ควงกะ ${grand.ot} • สาย ${grand.late}</span>
+        </div>
+      </div>
+
+      <div class="dash-kpi-card">
+        <div class="dash-kpi-main">
+          <div class="dash-kpi-big is-amber">${grand.late} ${unit}</div>
+          <div class="dash-kpi-sub">มาสาย</div>
+        </div>
+        <div class="dash-kpi-tags">${lateDeptTags}</div>
+      </div>
+
+      <div class="dash-kpi-card">
+        <div class="dash-kpi-main">
+          <div class="dash-kpi-big is-purple">${grand.leave} ${unit}</div>
+          <div class="dash-kpi-sub">ลาหยุด</div>
+        </div>
+        <div class="dash-kpi-tags" style="justify-content:space-between;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${leaveDeptTags}</div>
+          <span class="dash-tag ${absentTagClass}">ขาดงาน ${grand.absent} ${unit}</span>
+        </div>
+      </div>
+    `;
+
+    // Donut Chart (SVG)
+    const donutData = [
+      { key: 'present', label: 'มาปกติ', val: grand.present, color: '#10b981' },
+      { key: 'ot', label: 'OT', val: grand.ot, color: '#3b82f6' },
+      { key: 'late', label: 'มาสาย', val: grand.late, color: '#f97316' },
+      { key: 'leave', label: 'ลา', val: grand.leave, color: '#8b5cf6' },
+      { key: 'absent', label: 'ขาด', val: grand.absent, color: '#ef4444' },
+    ];
+    const donutR = 62;
+    const donutC = 2 * Math.PI * donutR;
+    const nonZeroSegs = donutData.filter((d) => d.val > 0);
+    let donutOffset = 0;
+    const donutArcs =
+      grandDenom === 0
+        ? `<circle cx="84" cy="84" r="${donutR}" fill="none" stroke="#e2e8f0" stroke-width="22" />`
+        : nonZeroSegs
+            .map((seg) => {
+              const segLen = (seg.val / grandDenom) * donutC;
+              const gap = nonZeroSegs.length > 1 ? 2.5 : 0;
+              const drawLen = Math.max(0.5, segLen - gap);
+              const el = `<circle cx="84" cy="84" r="${donutR}" fill="none" stroke="${seg.color}" stroke-width="22" stroke-dasharray="${drawLen.toFixed(2)} ${(donutC - drawLen).toFixed(2)}" stroke-dashoffset="${(-donutOffset).toFixed(2)}" transform="rotate(-90 84 84)" />`;
+              donutOffset += segLen;
+              return el;
+            })
+            .join('');
+
+    const donutLegendHtml = donutData
+      .map((item) => {
+        const pct = grandDenom > 0 ? ((item.val / grandDenom) * 100).toFixed(1) : '0';
+        const pctDisplay = pct === '0.0' ? '0%' : pct + '%';
+        return `
+          <div class="donut-legend-row">
+            <span class="donut-legend-left">
+              <span class="donut-dot" style="background:${item.color};"></span>
+              <span>${item.label} ${item.val} ${unit}</span>
+            </span>
+            <span class="donut-pct" style="color:${item.color};">${pctDisplay}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    document.getElementById('summaryDonutChart').innerHTML = `
+      <div class="donut-svg-wrap">
+        <svg viewBox="0 0 168 168" width="168" height="168">${donutArcs}</svg>
+        <div class="donut-center-text">
+          <div class="donut-center-pct">${escapeHtml(grandRateText)}</div>
+          <div class="donut-center-lbl">มาทำงานรวม</div>
+          <div class="donut-center-sub">${grandWorked}/${grandDenom} ${unit}</div>
+        </div>
+      </div>
+      <div class="donut-legend">${donutLegendHtml}</div>
+    `;
+
+    // Horizontal Stacked Department Bars
+    document.getElementById('summaryDeptBars').innerHTML = deptTotals
+      .map((t) => {
+        const denom = t.present + t.late + t.ot + t.leave + t.absent;
+        let barHtml = '';
+        if (t.empCount === 0) {
+          barHtml = `<div class="dept-bar-empty">0 คน (ไม่มีกำลังพล)</div>`;
+        } else if (denom === 0) {
+          barHtml = `<div class="dept-bar-empty">ยังไม่มีข้อมูลเช็คชื่อ (${t.empCount} คน)</div>`;
+        } else {
+          const segs = [
+            { val: t.present, color: '#10b981', title: `มาปกติ ${t.present}` },
+            { val: t.late, color: '#f97316', title: `มาสาย ${t.late}` },
+            { val: t.leave, color: '#8b5cf6', title: `ลา ${t.leave}` },
+            { val: t.ot, color: '#3b82f6', title: `OT ${t.ot}` },
+            { val: t.absent, color: '#ef4444', title: `ขาดงาน ${t.absent}` },
+          ].filter((s) => s.val > 0);
+          barHtml = `<div class="dept-bar-track">${segs
+            .map(
+              (s) =>
+                `<div class="dept-bar-seg" style="width:${((s.val / denom) * 100).toFixed(2)}%;background:${s.color};" title="${escapeHtml(s.title)}">${s.val}</div>`
+            )
+            .join('')}</div>`;
+        }
+        return `
+          <div class="dept-bar-row">
+            <div class="dept-bar-label" title="${escapeHtml(t.dept.label)} (${t.empCount} คน)">${escapeHtml(t.dept.label)} (${t.empCount} คน)</div>
+            ${barHtml}
+            <div class="dept-bar-pct">${calcRate(t)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const deptTextClassMap = {
+      'Refine-LE': 'dept-text-le',
+      'Refine-SE': 'dept-text-se',
+      'Refine-PK': 'dept-text-pk',
+      'Refine Maint': 'dept-text-maint',
+      'Re-Pack': 'dept-text-repack',
+    };
 
     const totalLabel =
       ui.monthlyDept === 'ALL'
@@ -1228,7 +1406,7 @@
     const summaryRows = deptTotals.map(
       (t) => `
         <tr>
-          <td><span class="dept-badge ${t.dept.badgeClass}">${escapeHtml(t.dept.label)}</span></td>
+          <td><span class="${deptTextClassMap[t.dept.id] || 'dept-text-le'}">${escapeHtml(t.dept.label)}</span></td>
           <td class="text-center"><strong>${t.empCount}</strong></td>
           <td class="text-center">${t.present}</td>
           <td class="text-center">${t.late}</td>

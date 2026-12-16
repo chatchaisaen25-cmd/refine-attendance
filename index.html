@@ -210,18 +210,22 @@
           </div>
         </div>
 
+        <div class="summary-page-heading no-print">
+          <h2 id="summaryMainHeading">สรุปภาพรวมการเข้างานรายวัน | ฝ่ายผลิตน้ำตาลรีไฟน์</h2>
+        </div>
+
         <div class="card control-card no-print">
           <div class="control-row control-row-top">
             <div class="summary-period-controls">
               <!-- Mode Switch: Daily vs Weekly vs Monthly -->
               <div class="segmented-toggle" id="summaryModeToggle">
-                <button class="seg-btn" data-smode="daily" type="button">รายวัน</button>
+                <button class="seg-btn active" data-smode="daily" type="button">รายวัน</button>
                 <button class="seg-btn" data-smode="weekly" type="button">รายสัปดาห์</button>
-                <button class="seg-btn active" data-smode="monthly" type="button">รายเดือน</button>
+                <button class="seg-btn" data-smode="monthly" type="button">รายเดือน</button>
               </div>
 
               <!-- Daily Summary Controls -->
-              <div class="month-controls hidden" id="dailySummaryControls">
+              <div class="month-controls" id="dailySummaryControls">
                 <button class="btn btn-outline btn-icon" id="btnPrevSummaryDay" type="button" title="วันก่อนหน้า">◀</button>
                 <label for="summaryDayDate" class="sr-only">เลือกวันที่สรุป</label>
                 <input type="date" id="summaryDayDate" class="input-date" />
@@ -231,7 +235,7 @@
               </div>
 
               <!-- Monthly Controls -->
-              <div class="month-controls" id="monthlyRangeControls">
+              <div class="month-controls hidden" id="monthlyRangeControls">
                 <button class="btn btn-outline btn-icon" id="btnPrevMonth" type="button" title="เดือนก่อนหน้า">◀</button>
                 <label for="monthlyMonth" class="sr-only">เลือกเดือน</label>
                 <input type="month" id="monthlyMonth" class="input-date" />
@@ -255,26 +259,42 @@
             </div>
 
             <div class="toolbar-right">
-              <button class="btn btn-success btn-sm" id="btnExportMonthlyExcel" type="button">⬇ ส่งออก Excel รายเดือน</button>
+              <button class="btn btn-success btn-sm" id="btnExportMonthlyExcel" type="button">⬇ ส่งออก Excel</button>
               <button class="btn btn-dark btn-sm" id="btnPrintMonthly" type="button">🖨 พิมพ์สรุป (แนวนอน)</button>
             </div>
           </div>
 
-          <div class="filter-group">
-            <span class="filter-label">แผนก:</span>
-            <div class="pill-group" id="monthlyDeptPills"></div>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">ทีม:</span>
-            <div class="pill-group" id="monthlyShiftPills"></div>
+          <div class="summary-filter-inline">
+            <div class="filter-group">
+              <span class="filter-label">แผนก:</span>
+              <div class="pill-group" id="monthlyDeptPills"></div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">ทีม:</span>
+              <div class="pill-group" id="monthlyShiftPills"></div>
+            </div>
           </div>
         </div>
 
-        <!-- Department Summary (Moved ABOVE Employee Matrix) -->
+        <!-- 4 Executive KPI Cards (Rate Gauge, Present, Late, Leave/Absent) -->
+        <div class="dash-kpi-grid" id="summaryDashKpis"></div>
+
+        <!-- 2 Visual Charts: Donut Breakdown + Department Stacked Bars -->
+        <div class="dash-charts-grid">
+          <div class="card dash-chart-card">
+            <h3 class="dash-card-title">สัดส่วนภาพรวมการเข้างาน</h3>
+            <div class="donut-layout" id="summaryDonutChart"></div>
+          </div>
+          <div class="card dash-chart-card">
+            <h3 class="dash-card-title">สถานะการเข้างานรายแผนก</h3>
+            <div class="dept-bars-list" id="summaryDeptBars"></div>
+          </div>
+        </div>
+
+        <!-- Department Summary Table -->
         <div class="card table-card">
           <div class="card-section-header">
-            <h3 id="monthlySummaryTitle">สรุปยอดการเข้างานรายเดือน แยกตามแผนก</h3>
+            <h3 id="monthlySummaryTitle">สรุปยอดการเข้างาน แยกตามแผนก</h3>
             <span class="muted-text" id="monthlySummarySubtitle"></span>
           </div>
           <div class="table-responsive">
@@ -286,9 +306,9 @@
                   <th class="text-center">มาปกติ</th>
                   <th class="text-center">สาย</th>
                   <th class="text-center">ขาดงาน</th>
-                  <th class="text-center">ลา (ป่วย/กิจ/พักร้อน)</th>
+                  <th class="text-center">ลา</th>
                   <th class="text-center">หยุด (Off)</th>
-                  <th class="text-center">ควงกะ (OT)</th>
+                  <th class="text-center">OT</th>
                   <th class="text-center">อัตราการมาทำงาน</th>
                 </tr>
               </thead>
