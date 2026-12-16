@@ -22,14 +22,14 @@
   // Tue(2), Wed(3), Thu(4), Fri(5) => 3 Regular Shifts
   // Sat(6), Sun(0), Mon(1) => 2 Long Shifts
   const REGULAR_SHIFTS = [
-    { id: 'A', name: 'กะ A', time: '07:00 - 16:00 น.', start: '07:00', short: 'A' },
-    { id: 'B', name: 'กะ B', time: '15:00 - 24:00 น.', start: '15:00', short: 'B' },
-    { id: 'C', name: 'กะ C', time: '23:00 - 08:00 น.', start: '23:00', short: 'C' },
+    { id: 'A', name: 'กะเช้า', time: '07:00 - 16:00 น.', start: '07:00', short: 'เช้า' },
+    { id: 'B', name: 'กะบ่าย', time: '15:00 - 24:00 น.', start: '15:00', short: 'บ่าย' },
+    { id: 'C', name: 'กะดึก', time: '23:00 - 08:00 น.', start: '23:00', short: 'ดึก' },
   ];
 
   const LONG_SHIFTS = [
-    { id: 'A_LONG', name: 'กะ A ยาว', time: '07:00 - 19:00 น.', start: '07:00', short: 'Aยาว', isLong: true },
-    { id: 'B_LONG', name: 'กะ B ยาว', time: '19:00 - 07:00 น.', start: '19:00', short: 'Bยาว', isLong: true },
+    { id: 'A_LONG', name: 'กะเช้า-ยาว', time: '07:00 - 19:00 น.', start: '07:00', short: 'เช้า-ยาว', isLong: true },
+    { id: 'B_LONG', name: 'กะดึก-ยาว', time: '19:00 - 07:00 น.', start: '19:00', short: 'ดึก-ยาว', isLong: true },
   ];
 
   const ALL_SHIFTS = [...REGULAR_SHIFTS, ...LONG_SHIFTS];
@@ -129,7 +129,8 @@
     dailyOverviewMode: false,
     dailySearch: '',
 
-    summaryMode: 'monthly', // 'monthly' | 'weekly'
+    summaryMode: 'monthly', // 'daily' | 'weekly' | 'monthly'
+    summaryDayDate: formatDateISO(new Date()),
     monthlyMonth: formatMonthISO(new Date()),
     weeklyAnchorDate: formatDateISO(new Date()),
     weekStartMode: 'tue', // 'tue' (อังคาร-จันทร์ รอบกะ) | 'mon' (จันทร์-อาทิตย์)
@@ -828,7 +829,7 @@
     } else if (!ui.dailyShift) {
       sessionBanner.className = 'session-banner is-waiting no-print';
       sessionBanner.innerHTML = `
-        <div><strong>ขั้นตอนที่ 3:</strong> กรุณาคลิกเลือก <strong>กะที่จะเข้าทำงานวันนี้</strong> ด้านบน (กะ A / กะ B / กะ C / กะ A ยาว / กะ B ยาว) เพื่อดึงรายชื่อ <strong>${escapeHtml(ui.dailyDept)} • ทีม ${escapeHtml(ui.dailyTeam)} (${teamTotalInDept} คน)</strong> เข้ามาเช็คสถานะเข้างาน</div>
+        <div><strong>ขั้นตอนที่ 3:</strong> กรุณาคลิกเลือก <strong>กะที่จะเข้าทำงานวันนี้</strong> ด้านบน (กะเช้า / กะบ่าย / กะดึก / กะเช้า-ยาว / กะดึก-ยาว) เพื่อดึงรายชื่อ <strong>${escapeHtml(ui.dailyDept)} • ทีม ${escapeHtml(ui.dailyTeam)} (${teamTotalInDept} คน)</strong> เข้ามาเช็คสถานะเข้างาน</div>
       `;
     } else {
       const activeShiftMeta = getShiftMetaById(ui.dailyShift);
@@ -915,7 +916,7 @@
       tbody.innerHTML = '';
       emptyEl.classList.remove('hidden');
       emptyEl.innerHTML = !ui.dailyOverviewMode && !ui.dailyShift
-        ? `<strong>กรุณาเลือกกะที่เข้าทำงานในขั้นตอนที่ 3 ด้านบน</strong><br/><span class="text-sm">เมื่อเลือกกะ (กะ A, กะ B, กะ C, กะ A ยาว หรือ กะ B ยาว) รายชื่อพนักงาน <strong>${escapeHtml(ui.dailyDept)} ทีม ${escapeHtml(ui.dailyTeam)} (${teamTotalInDept} คน)</strong> จะแสดงขึ้นมาให้เช็คสถานะทันที</span>`
+        ? `<strong>กรุณาเลือกกะที่เข้าทำงานในขั้นตอนที่ 3 ด้านบน</strong><br/><span class="text-sm">เมื่อเลือกกะ (กะเช้า, กะบ่าย, กะดึก, กะเช้า-ยาว หรือ กะดึก-ยาว) รายชื่อพนักงาน <strong>${escapeHtml(ui.dailyDept)} ทีม ${escapeHtml(ui.dailyTeam)} (${teamTotalInDept} คน)</strong> จะแสดงขึ้นมาให้เช็คสถานะทันที</span>`
         : 'ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก';
     } else {
       emptyEl.classList.add('hidden');
@@ -1062,12 +1063,30 @@
   }
 
   function getSummaryPeriodInfo() {
+    if (ui.summaryMode === 'daily') {
+      const d = parseLocalDate(ui.summaryDayDate);
+      const sched = getDayScheduleInfo(ui.summaryDayDate);
+      const dayObj = { day: d.getDate(), month: d.getMonth() + 1, dateStr: ui.summaryDayDate, ...sched };
+      const thaiFull = formatThaiDate(ui.summaryDayDate);
+      return {
+        isDaily: true,
+        isWeekly: false,
+        days: [dayObj],
+        title: 'สรุปยอดการเข้างานรายวัน แยกตามแผนก',
+        printTitle: 'สรุปยอดการเข้างานพนักงานรายวัน',
+        periodLabel: `รายวัน (${thaiFull})`,
+        shortRange: thaiFull,
+        exportBtnText: '⬇ ส่งออก Excel รายวัน',
+        fileTag: `รายวัน_${ui.summaryDayDate}`,
+      };
+    }
     if (ui.summaryMode === 'weekly') {
       const days = getDaysInWeek(ui.weeklyAnchorDate, ui.weekStartMode);
       const first = days[0];
       const last = days[days.length - 1];
       const rangeLabel = `${formatShortThaiDate(first.dateStr)} – ${formatShortThaiDate(last.dateStr)}`;
       return {
+        isDaily: false,
         isWeekly: true,
         days,
         title: 'สรุปยอดการเข้างานรายสัปดาห์ แยกตามแผนก',
@@ -1081,6 +1100,7 @@
     const days = getDaysInMonth(ui.monthlyMonth);
     const monthLabel = formatThaiMonth(ui.monthlyMonth);
     return {
+      isDaily: false,
       isWeekly: false,
       days,
       title: 'สรุปยอดการเข้างานรายเดือน แยกตามแผนก',
@@ -1103,14 +1123,19 @@
 
   function renderMonthly() {
     const period = getSummaryPeriodInfo();
-    const { days, isWeekly } = period;
+    const { days, isDaily, isWeekly } = period;
 
     // Sync mode toggle buttons & range controls
     document.querySelectorAll('#summaryModeToggle [data-smode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.smode === ui.summaryMode);
     });
-    document.getElementById('monthlyRangeControls').classList.toggle('hidden', isWeekly);
+    document.getElementById('dailySummaryControls').classList.toggle('hidden', !isDaily);
     document.getElementById('weeklyRangeControls').classList.toggle('hidden', !isWeekly);
+    document.getElementById('monthlyRangeControls').classList.toggle('hidden', isDaily || isWeekly);
+
+    const daySumInput = document.getElementById('summaryDayDate');
+    if (daySumInput.value !== ui.summaryDayDate) daySumInput.value = ui.summaryDayDate;
+    document.getElementById('summaryDayBadge').textContent = isDaily ? period.shortRange : '';
 
     const monthInput = document.getElementById('monthlyMonth');
     if (monthInput.value !== ui.monthlyMonth) monthInput.value = ui.monthlyMonth;
@@ -1118,7 +1143,7 @@
     if (weekInput.value !== ui.weeklyAnchorDate) weekInput.value = ui.weeklyAnchorDate;
     const weekStartSel = document.getElementById('weekStartMode');
     if (weekStartSel.value !== ui.weekStartMode) weekStartSel.value = ui.weekStartMode;
-    document.getElementById('weekRangeBadge').textContent = period.shortRange;
+    document.getElementById('weekRangeBadge').textContent = isWeekly ? period.shortRange : '';
     document.getElementById('btnExportMonthlyExcel').textContent = period.exportBtnText;
     document.getElementById('monthlyPrintTitle').textContent = period.printTitle;
     document.getElementById('monthlySummaryTitle').textContent = period.title;
@@ -1232,8 +1257,54 @@
 
     document.getElementById('monthlyDeptSummaryBody').innerHTML = summaryRows.join('');
 
-    // ---- 2. EMPLOYEE MATRIX TABLE (BELOW SUMMARY) ----
+    // ---- 2. EMPLOYEE MATRIX / DAILY DETAIL TABLE (BELOW SUMMARY) ----
     const thead = document.getElementById('monthlyTableHead');
+    const tbody = document.getElementById('monthlyTableBody');
+
+    if (isDaily) {
+      const targetDate = days[0].dateStr;
+      thead.innerHTML = `
+        <tr>
+          <th class="sticky-col-1">ชื่อ-สกุล</th>
+          <th class="sticky-col-2">แผนก / ทีม</th>
+          <th>สถานะ (คลิกแก้ไข)</th>
+          <th class="text-center">เวลาเข้าจริง</th>
+          <th>กะที่เข้างาน</th>
+          <th>หมายเหตุ</th>
+        </tr>
+      `;
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก</td></tr>`;
+      } else {
+        tbody.innerHTML = list
+          .map((emp) => {
+            const rec = getRecord(targetDate, emp.id);
+            const st = rec ? rec.status : '';
+            const stMeta = STATUS_MAP[st];
+            const shiftMeta = rec && rec.shift ? getShiftMetaById(rec.shift) : null;
+            const statusHtml =
+              st && stMeta
+                ? `<span class="m-chip ${stMeta.chipClass}" style="padding:2px 8px;height:auto;">${escapeHtml(stMeta.short)} ${escapeHtml(stMeta.label)}</span>`
+                : `<span class="m-empty">ยังไม่เช็ค (คลิกบันทึก)</span>`;
+            return `
+              <tr>
+                <td class="sticky-col-1"><strong>${escapeHtml(emp.name)}</strong><div class="emp-pos-sub">${escapeHtml(emp.position || '')}</div></td>
+                <td class="sticky-col-2">
+                  <span class="dept-badge ${getDeptBadgeClass(emp.dept)}">${escapeHtml(emp.dept)}</span>
+                  <span class="shift-tag">${escapeHtml(getEmpTeam(emp))}</span>
+                </td>
+                <td class="matrix-cell js-matrix-cell" data-emp-id="${escapeHtml(emp.id)}" data-date="${escapeHtml(targetDate)}" style="text-align:left;padding-left:10px !important;">${statusHtml}</td>
+                <td class="text-center">${escapeHtml(rec && rec.checkIn ? rec.checkIn : '-')}</td>
+                <td>${shiftMeta ? `${escapeHtml(shiftMeta.name)}${shiftMeta.time && shiftMeta.time !== '-' ? ' (' + escapeHtml(shiftMeta.time) + ')' : ''}` : '-'}</td>
+                <td>${escapeHtml(rec && rec.note ? rec.note : '-')}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+      return;
+    }
+
     thead.innerHTML = `
       <tr>
         <th class="sticky-col-1">ชื่อ-สกุล</th>
@@ -1256,7 +1327,6 @@
       </tr>
     `;
 
-    const tbody = document.getElementById('monthlyTableBody');
     if (list.length === 0) {
       tbody.innerHTML = `<tr><td colspan="${days.length + 8}" class="empty-state">ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก</td></tr>`;
     } else {
@@ -1512,10 +1582,50 @@
 
   function exportMonthlyExcel() {
     const period = getSummaryPeriodInfo();
-    const { days, isWeekly } = period;
+    const { days, isDaily, isWeekly } = period;
     const list = getMonthlyFilteredEmployees();
     const deptText = ui.monthlyDept === 'ALL' ? 'ทุกแผนก' : ui.monthlyDept;
     const teamText = ui.monthlyTeam === 'ALL' ? 'ทุกทีม' : 'ทีม ' + ui.monthlyTeam;
+
+    if (isDaily) {
+      const targetDate = days[0].dateStr;
+      const rowsHtml = list
+        .map((emp, idx) => {
+          const rec = getRecord(targetDate, emp.id);
+          const stMeta = STATUS_MAP[rec ? rec.status : ''] || STATUS_MAP[''];
+          const shiftMeta = rec && rec.shift ? getShiftMetaById(rec.shift) : null;
+          return `
+            <tr>
+              <td style="text-align:center;">${idx + 1}</td>
+              <td>${escapeHtml(emp.name)}</td>
+              <td>${escapeHtml(emp.position || '')}</td>
+              <td>${escapeHtml(rec && rec.status ? stMeta.label : 'ยังไม่เช็ค')}</td>
+              <td style="text-align:center;">${escapeHtml(rec ? rec.checkIn : '')}</td>
+              <td>${escapeHtml(emp.dept)}</td>
+              <td style="text-align:center;">ทีม ${escapeHtml(getEmpTeam(emp))}</td>
+              <td>${shiftMeta ? `${escapeHtml(shiftMeta.name)}${shiftMeta.time && shiftMeta.time !== '-' ? ' (' + escapeHtml(shiftMeta.time) + ')' : ''}` : '-'}</td>
+              <td>${escapeHtml(rec ? rec.note : '')}</td>
+            </tr>
+          `;
+        })
+        .join('');
+      const dailyHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /><style>body{font-family:'Sarabun',Tahoma,sans-serif;}table{border-collapse:collapse;}th,td{border:1px solid #94a3b8;padding:5px 7px;font-size:10.5pt;}th{background:#1e3a8a;color:#fff;}</style></head>
+        <body>
+          <table>
+            <tr><td colspan="9" style="font-size:14pt;font-weight:bold;border:none;">${escapeHtml(period.printTitle)} ${escapeHtml(period.periodLabel)} — ${DIVISION_NAME}</td></tr>
+            <tr><td colspan="9" style="border:none;">แผนก: ${escapeHtml(deptText)} | ทีม: ${escapeHtml(teamText)}</td></tr>
+            <tr><td colspan="9" style="border:none;"></td></tr>
+            <thead><tr><th>ลำดับ</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th><th>สถานะการเข้างาน</th><th>เวลาเข้าจริง</th><th>แผนก</th><th>ทีม</th><th>กะที่เข้างาน</th><th>หมายเหตุ</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </body></html>
+      `;
+      downloadBlob('\uFEFF' + dailyHtml, `สรุป_${DIVISION_NAME}_${period.fileTag}.xls`, 'application/vnd.ms-excel;charset=utf-8');
+      showToast('ส่งออกไฟล์ Excel (รายวัน) เรียบร้อยแล้ว', 'success');
+      return;
+    }
 
     const headerDays = days
       .map(
@@ -1844,11 +1954,30 @@
       });
     });
 
-    // ---- WEEKLY / MONTHLY SUMMARY EVENTS ----
+    // ---- DAILY / WEEKLY / MONTHLY SUMMARY EVENTS ----
     document.getElementById('summaryModeToggle').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-smode]');
       if (!btn) return;
       ui.summaryMode = btn.dataset.smode;
+      renderMonthly();
+    });
+
+    document.getElementById('summaryDayDate').addEventListener('change', (e) => {
+      if (e.target.value) {
+        ui.summaryDayDate = e.target.value;
+        renderMonthly();
+      }
+    });
+    document.getElementById('btnPrevSummaryDay').addEventListener('click', () => {
+      ui.summaryDayDate = shiftDateByDays(ui.summaryDayDate, -1);
+      renderMonthly();
+    });
+    document.getElementById('btnNextSummaryDay').addEventListener('click', () => {
+      ui.summaryDayDate = shiftDateByDays(ui.summaryDayDate, 1);
+      renderMonthly();
+    });
+    document.getElementById('btnSummaryToday').addEventListener('click', () => {
+      ui.summaryDayDate = formatDateISO(new Date());
       renderMonthly();
     });
 
