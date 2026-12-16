@@ -432,7 +432,7 @@ html, body {
 
 .dash-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.25fr 1.15fr 0.9fr 0.9fr 0.9fr;
   gap: 12px;
 }
 
@@ -473,6 +473,7 @@ html, body {
 
 .dash-kpi-big.is-amber { color: #d97706; }
 .dash-kpi-big.is-purple { color: #7c3aed; }
+.dash-kpi-big.is-red { color: #dc2626; }
 
 .dash-kpi-sub {
   font-size: 0.86rem;
@@ -692,7 +693,7 @@ html, body {
 .dept-text-maint { color: #be123c; font-weight: 700; }
 .dept-text-repack { color: #6d28d9; font-weight: 700; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .dash-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -1253,7 +1253,10 @@
       .map((t) => `<span class="dash-tag dash-tag-purple">${escapeHtml(t.dept.label)} (${t.leave})</span>`)
       .join('') || '<span class="dash-tag dash-tag-slate">ไม่มีลางาน</span>';
 
-    const absentTagClass = grand.absent > 0 ? 'dash-tag-red' : 'dash-tag-slate';
+    const absentDeptTags = deptTotals
+      .filter((t) => t.absent > 0)
+      .map((t) => `<span class="dash-tag dash-tag-red">${escapeHtml(t.dept.label)} (${t.absent})</span>`)
+      .join('') || '<span class="dash-tag dash-tag-green">ไม่มีขาดงาน</span>';
 
     document.getElementById('summaryDashKpis').innerHTML = `
       <div class="dash-kpi-card dash-kpi-card-gauge">
@@ -1295,10 +1298,15 @@
           <div class="dash-kpi-big is-purple">${grand.leave} ${unit}</div>
           <div class="dash-kpi-sub">ลาหยุด</div>
         </div>
-        <div class="dash-kpi-tags" style="justify-content:space-between;">
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">${leaveDeptTags}</div>
-          <span class="dash-tag ${absentTagClass}">ขาดงาน ${grand.absent} ${unit}</span>
+        <div class="dash-kpi-tags">${leaveDeptTags}</div>
+      </div>
+
+      <div class="dash-kpi-card">
+        <div class="dash-kpi-main">
+          <div class="dash-kpi-big is-red">${grand.absent} ${unit}</div>
+          <div class="dash-kpi-sub">ขาดงาน</div>
         </div>
+        <div class="dash-kpi-tags">${absentDeptTags}</div>
       </div>
     `;
 
