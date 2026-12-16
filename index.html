@@ -140,9 +140,14 @@
             <button class="btn btn-primary btn-sm" id="btnMarkAllPresent" type="button">✓ เช็ค "มาปกติ" ทั้งหมด</button>
           </div>
           <div class="toolbar-right">
-            <button class="btn btn-sheets btn-sm" id="btnSyncDayToSheet" type="button">☁ บันทึกเช็คชื่อพนักงาน</button>
             <button class="btn btn-secondary btn-sm" id="btnViewAllOverview" type="button">📋 ดูภาพรวมวันนี้ทั้งหมด</button>
           </div>
+        </div>
+
+        <!-- Dedicated Save Bar (1 line below toolbar) -->
+        <div class="save-reminder-bar no-print">
+          <span class="save-reminder-text">กดบันทึกทุกครั้งหลังเช็คชื่อพนักงาน &gt;&gt;</span>
+          <button class="btn btn-sheets btn-sm" id="btnSyncDayToSheet" type="button">☁ บันทึกเช็คชื่อพนักงาน</button>
         </div>
 
         <!-- Daily Attendance Table -->
@@ -171,8 +176,6 @@
           </div>
           <div class="table-footer-actions no-print">
             <button class="btn btn-outline btn-sm text-danger" id="btnClearDayFiltered" type="button">ล้างสถานะที่แสดง</button>
-            <button class="btn btn-success btn-sm" id="btnExportDailyExcel" type="button">⬇ ส่งออก Excel</button>
-            <button class="btn btn-dark btn-sm" id="btnPrintDaily" type="button">🖨 พิมพ์ A4</button>
           </div>
         </div>
 
@@ -193,6 +196,10 @@
           <div class="signoff-note-row">
             <label for="dailyGeneralNote">บันทึกเหตุการณ์ประจำวัน / ส่งมอบงาน (Handover Note):</label>
             <textarea id="dailyGeneralNote" class="input-textarea" rows="2" placeholder="ระบุหมายเหตุประจำกะ เช่น การส่งมอบงาน การเปลี่ยนตัวพนักงาน หรือเหตุขัดข้อง..."></textarea>
+          </div>
+          <div class="signoff-export-actions no-print">
+            <button class="btn btn-subtle-gray btn-sm" id="btnExportDailyExcel" type="button">⬇ ส่งออก Excel</button>
+            <button class="btn btn-subtle-gray btn-sm" id="btnPrintDaily" type="button">🖨 พิมพ์ A4</button>
           </div>
         </div>
       </section>
